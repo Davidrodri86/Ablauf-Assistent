@@ -1,0 +1,424 @@
+{
+  "practiceName": "Praxis Rodriguez",
+  "employeeData": {
+    "MC": {
+      "firstName": "Ma",
+      "lastName": "Ca",
+      "role": "mfa",
+      "password": "Pass123!"
+    },
+    "CS": {
+      "firstName": "Ca",
+      "lastName": "Sc",
+      "role": "mfa"
+    },
+    "HS": {
+      "firstName": "He",
+      "lastName": "St",
+      "role": "mfa"
+    },
+    "MT": {
+      "firstName": "Mi",
+      "lastName": "Ta",
+      "role": "mfa"
+    },
+    "ADMIN": {
+      "firstName": "Admin",
+      "lastName": "Admin",
+      "role": "admin",
+      "password": "ADMIN",
+      "tempId": "Admin"
+    }
+  },
+  "functionAssignments": {
+    "Springer": "MT",
+    "MFA Labor": "HS",
+    "MFA Büro": "MC",
+    "MFA Anmeldung": "CS"
+  },
+  "allowedRoles": {
+    "MC": {
+      "Springer": false,
+      "MFA Labor": true,
+      "MFA Büro": true,
+      "MFA Anmeldung": true
+    },
+    "CS": {
+      "Springer": true,
+      "MFA Labor": true,
+      "MFA Büro": true,
+      "MFA Anmeldung": true
+    },
+    "HS": {
+      "Springer": true,
+      "MFA Labor": true,
+      "MFA Büro": true,
+      "MFA Anmeldung": true
+    },
+    "MT": {
+      "Springer": true,
+      "MFA Labor": true,
+      "MFA Büro": true,
+      "MFA Anmeldung": true
+    },
+    "ADMIN": {}
+  },
+  "weeklyAttendance": {
+    "MC": {
+      "Mo": true,
+      "Di": false,
+      "Mi": true,
+      "Do": true,
+      "Fr": true
+    },
+    "CS": {
+      "Mo": true,
+      "Di": true,
+      "Mi": false,
+      "Do": true,
+      "Fr": true
+    },
+    "HS": {
+      "Mo": true,
+      "Di": true,
+      "Mi": true,
+      "Do": false,
+      "Fr": true
+    },
+    "MT": {
+      "Mo": true,
+      "Di": true,
+      "Mi": true,
+      "Do": true,
+      "Fr": false
+    },
+    "ADMIN": {
+      "Mo": true,
+      "Di": true,
+      "Mi": true,
+      "Do": true,
+      "Fr": true
+    }
+  },
+  "customizableSchedules": {
+    "Springer": [
+      {
+        "time": "08:00 - 08:20",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Drucker auffüllen"
+        ]
+      },
+      {
+        "time": "08:20 - 08:55",
+        "room": "Labor",
+        "tasks": [
+          "Drucker Labor auffüllen"
+        ]
+      },
+      {
+        "time": "08:55 - 09:30",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "T2med 'To-Do MFAs'"
+        ]
+      },
+      {
+        "time": "09:30 - 09:45",
+        "room": "Hausbesuch (Unterwegs)",
+        "tasks": [
+          "🚗 Hausbesuche: Anfahrt"
+        ]
+      },
+      {
+        "time": "09:45 - 10:00",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Tasche fertigmachen"
+        ]
+      },
+      {
+        "time": "12:00 - 12:30",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "Rezepte PATMED"
+        ]
+      },
+      {
+        "time": "12:30 - 13:00",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "T2med 'To-Do MFAs'"
+        ]
+      }
+    ],
+    "MFA Labor": [
+      {
+        "time": "08:00 - 08:20",
+        "room": "Labor",
+        "tasks": [
+          "Alle Blutröhrchen von heute bekleben",
+          "Laboraufträge für morgen"
+        ]
+      },
+      {
+        "time": "08:20 - 08:55",
+        "room": "Labor",
+        "tasks": [
+          "Blutentnahmen",
+          "Zentrifugieren"
+        ]
+      },
+      {
+        "time": "08:55 - 09:30",
+        "room": "Labor",
+        "tasks": [
+          "Blutentnahmen",
+          "Funktion",
+          "IGeL nachmelden falls vorhanden"
+        ]
+      },
+      {
+        "time": "09:30 - 09:45",
+        "room": "Pause",
+        "tasks": [
+          "10 Min Pause"
+        ]
+      },
+      {
+        "time": "09:45 - 10:00",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "Für Anmeldung (Pause) einspringen",
+          "Patienten empfangen",
+          "Blutentnahmen & Funktion",
+          "Doccelerate 'MFA VO/AU'"
+        ]
+      },
+      {
+        "time": "10:00 - 10:15",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "Rest Blutentnahmen & Funktion",
+          "Telefon annehmen",
+          "Rezepte PATMED",
+          "Doccelerate 'MFA To-Do'"
+        ]
+      },
+      {
+        "time": "10:15 - 12:00",
+        "room": "Labor",
+        "tasks": [
+          "Patienten aufrufen & Check-Ups prüfen",
+          "Nur aufstehen wenn Check-Ups nötig",
+          "T2med 'Nacharbeiten'"
+        ]
+      },
+      {
+        "time": "12:00 - 12:30",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "Patienten aufrufen & Check-Ups prüfen",
+          "Nur aufstehen wenn Check-Ups nötig",
+          "T2med 'Nacharbeiten'"
+        ]
+      },
+      {
+        "time": "12:30 - 13:00",
+        "room": "Labor",
+        "tasks": [
+          "T2med 'Nacharbeiten'",
+          "Laboraufträge für morgen & Hausbesuche",
+          "Checkliste Anmeldung",
+          "Doccelerate 'MFA To-Do'"
+        ]
+      }
+    ],
+    "MFA Büro": [
+      {
+        "time": "08:00 - 08:20",
+        "room": "Büro",
+        "tasks": [
+          "Schubladen auffüllen"
+        ]
+      },
+      {
+        "time": "08:20 - 08:55",
+        "room": "Büro",
+        "tasks": [
+          "Rezepte PATMED bearbeiten"
+        ]
+      },
+      {
+        "time": "08:55 - 09:30",
+        "room": "Büro",
+        "tasks": [
+          "T2med 'To-Do MFAs'"
+        ]
+      },
+      {
+        "time": "09:30 - 09:45",
+        "room": "Büro",
+        "tasks": [
+          "Rezepte PATMED"
+        ]
+      },
+      {
+        "time": "09:45 - 10:00",
+        "room": "Anmeldung 2",
+        "tasks": [
+          "Anmeldung 2. Platz besetzen"
+        ]
+      },
+      {
+        "time": "10:15 - 12:00",
+        "room": "Büro",
+        "tasks": [
+          "Doccelerate 'MFA VO/AU'"
+        ]
+      },
+      {
+        "time": "12:00 - 12:30",
+        "room": "Büro",
+        "tasks": [
+          "Büro-Tätigkeiten"
+        ]
+      },
+      {
+        "time": "12:30 - 13:00",
+        "room": "Büro",
+        "tasks": [
+          "T2med abarbeiten"
+        ]
+      },
+      {
+        "time": "13:00 - 14:00",
+        "room": "Labor",
+        "tasks": [
+          "Test"
+        ]
+      }
+    ],
+    "MFA Anmeldung": [
+      {
+        "time": "08:00 - 08:20",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Doccelerate Eingang aufräumen"
+        ]
+      },
+      {
+        "time": "08:20 - 08:55",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Patienten empfangen"
+        ]
+      },
+      {
+        "time": "08:55 - 09:30",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Telefon annehmen",
+          "Rezepte PATMED freigeben"
+        ]
+      },
+      {
+        "time": "09:30 - 09:45",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Für Labor (Pause) einspringen: Blutentnahmen"
+        ]
+      },
+      {
+        "time": "09:45 - 10:00",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Telefon annehmen",
+          "☕ 10 Min Pause!"
+        ]
+      },
+      {
+        "time": "10:00 - 10:15",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Patienten empfangen",
+          "☕ 10 Min Pause!"
+        ]
+      },
+      {
+        "time": "10:15 - 12:00",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Telefon annehmen",
+          "Patienten empfangen"
+        ]
+      },
+      {
+        "time": "12:00 - 12:30",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Abrechnung HZV"
+        ]
+      },
+      {
+        "time": "12:30 - 13:00",
+        "room": "Anmeldung 1",
+        "tasks": [
+          "Rezeptetelefon abhören"
+        ]
+      }
+    ]
+  },
+  "userCheckedStates": {},
+  "taskNotes": {},
+  "customTasks": {},
+  "phaseStates": {},
+  "dailyArchive": {},
+  "lastResetDate": "2026-06-05",
+  "loggedInUser": null,
+  "isTestMode": false,
+  "simulatedDay": "Mo",
+  "simulatedTime": "08:15",
+  "roomsConfig": {
+    "Labor": {
+      "color": "bg-emerald-50 text-emerald-800 border-emerald-200",
+      "badge": "bg-emerald-600 text-white",
+      "emoji": "🧪"
+    },
+    "Anmeldung 1": {
+      "color": "bg-blue-50 text-blue-800 border-blue-200",
+      "badge": "bg-blue-600 text-white",
+      "emoji": "🛎️"
+    },
+    "Anmeldung 2": {
+      "color": "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200",
+      "badge": "bg-fuchsia-600 text-white",
+      "emoji": "🖥️"
+    },
+    "Büro": {
+      "color": "bg-amber-50 text-amber-800 border-amber-200",
+      "badge": "bg-amber-500 text-slate-900",
+      "emoji": "📂"
+    },
+    "Hausbesuch (Unterwegs)": {
+      "color": "bg-grau-100 text-grau-800 border-grau-300",
+      "badge": "bg-grau-600 text-white",
+      "emoji": "🚗"
+    },
+    "Pause": {
+      "color": "bg-red-50 text-red-800 border-red-200",
+      "badge": "bg-red-500 text-white",
+      "emoji": "☕"
+    },
+    "Feierabend": {
+      "color": "bg-grau-100 text-grau-400 border-grau-200",
+      "badge": "bg-grau-500 text-white",
+      "emoji": "🎉"
+    },
+    "Freier Tag": {
+      "color": "bg-gold-50 text-gold-800 border-gold-200",
+      "badge": "bg-gold-300 text-grau-900",
+      "emoji": "🏖️"
+    }
+  }
+}
