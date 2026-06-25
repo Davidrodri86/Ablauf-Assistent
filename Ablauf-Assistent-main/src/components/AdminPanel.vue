@@ -3,7 +3,6 @@ import { reactive, watch, ref } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
 
 const savedState = localStorage.getItem('praxis_admin_panels');
-// Erweitert um "raeume: false" (abwärtskompatibel gemerged)
 const defaultPanels = {
   dienstplanung: false,
   personal: false,
@@ -49,8 +48,6 @@ const {
   openReport,
   newRoleName,
   addNewRole,
-  
-  // Neue Importe für die Raumverwaltung
   roomsConfig, 
   newRoom,
   addRoom,
@@ -74,13 +71,12 @@ const toggleCredentialsEdit = (id) => {
 <template>
   <div class="space-y-4">
    
-    <!-- DIENSTPLANUNG -->
-    <details class="bg-white rounded-2xl shadow-sm border border-grau-200 overflow-hidden" 
-             :open="openPanels.dienstplanung">
-      <summary @click.prevent="openPanels.dienstplanung = !openPanels.dienstplanung" class="px-5 py-4 cursor-pointer font-black text-grau-600 uppercase tracking-wider text-xs flex justify-between items-center bg-grau-50/50 hover:bg-grau-100/50 transition">
+    <div class="bg-white rounded-2xl shadow-sm border border-grau-200 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.dienstplanung = !openPanels.dienstplanung" class="w-full px-5 py-4 cursor-pointer font-black text-grau-600 uppercase tracking-wider text-xs flex justify-between items-center bg-grau-50/50 hover:bg-grau-100/50 transition text-left">
         <div class="flex items-center gap-2"><span>📅</span> Dienstplanung</div>
-      </summary>
-      <div class="p-5 border-t border-grau-100 bg-white">
+        <span class="text-grau-400 text-sm font-normal">{{ openPanels.dienstplanung ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.dienstplanung" class="p-5 border-t border-grau-100 bg-white">
         <div class="flex justify-between items-center mb-3">
           <p class="text-[11px] text-grau-500">Dienstrollen der anwesenden MFAs für den Monat zuweisen.</p>
           <button type="button" @click.prevent="rotateFunctions" class="text-xs font-bold text-grau-700 bg-gold-100 hover:bg-gold-200 px-2.5 py-1.5 rounded-lg border border-gold-200 transition shrink-0">
@@ -121,15 +117,14 @@ const toggleCredentialsEdit = (id) => {
           </div>
         </div>
       </div>
-    </details>
+    </div>
 
-    <!-- PERSONAL & PRÄSENZ -->
-    <details class="bg-white rounded-2xl shadow-sm border-2 border-amber-300 overflow-hidden"
-             :open="openPanels.personal">
-      <summary @click.prevent="openPanels.personal = !openPanels.personal" class="px-5 py-4 cursor-pointer font-black text-amber-800 uppercase tracking-wider text-xs bg-amber-50 hover:bg-amber-100/70 transition flex justify-between items-center">
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-amber-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.personal = !openPanels.personal" class="w-full px-5 py-4 cursor-pointer font-black text-amber-800 uppercase tracking-wider text-xs bg-amber-50 hover:bg-amber-100/70 transition flex justify-between items-center text-left">
         <div class="flex items-center gap-2"><span>👥</span> Personal, Präsenz & Passwörter</div>
-      </summary>
-      <div class="p-5 border-t border-amber-200 space-y-6 bg-white">
+        <span class="text-amber-700 text-sm font-normal">{{ openPanels.personal ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.personal" class="p-5 border-t border-amber-200 space-y-6 bg-white">
        
         <div>
           <h2 class="text-xs font-black text-amber-800 uppercase tracking-wider">🧑‍⚕️ Mitarbeiter verwalten</h2>
@@ -215,15 +210,14 @@ const toggleCredentialsEdit = (id) => {
         </div>
 
       </div>
-    </details>
+    </div>
 
-    <!-- SYSTEM & EINSTELLUNGEN -->
-    <details class="bg-white rounded-2xl shadow-sm border-2 border-red-300 overflow-hidden"
-             :open="openPanels.system">
-      <summary @click.prevent="openPanels.system = !openPanels.system" class="px-5 py-4 cursor-pointer font-black text-red-800 uppercase tracking-wider text-xs bg-red-50 hover:bg-red-100/70 transition flex justify-between items-center">
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-red-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.system = !openPanels.system" class="w-full px-5 py-4 cursor-pointer font-black text-red-800 uppercase tracking-wider text-xs bg-red-50 hover:bg-red-100/70 transition flex justify-between items-center text-left">
         <div class="flex items-center gap-2"><span>⚙️</span> System & Einstellungen</div>
-      </summary>
-      <div class="p-5 border-t border-red-200 space-y-4 bg-white">
+        <span class="text-red-700 text-sm font-normal">{{ openPanels.system ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.system" class="p-5 border-t border-red-200 space-y-4 bg-white">
         <div>
           <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Name der Praxis:</label>
           <div class="flex flex-col sm:flex-row gap-2">
@@ -237,28 +231,26 @@ const toggleCredentialsEdit = (id) => {
           </button>
         </div>
       </div>
-    </details>
+    </div>
 
-    <!-- DOKUMENTATION & REPORTE -->
-    <details class="bg-white rounded-2xl shadow-sm border-2 border-blue-300 overflow-hidden"
-             :open="openPanels.auswertung">
-      <summary @click.prevent="openPanels.auswertung = !openPanels.auswertung" class="px-5 py-4 cursor-pointer font-black text-blue-800 uppercase tracking-wider text-xs bg-blue-50 hover:bg-blue-100/70 transition flex justify-between items-center">
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.auswertung = !openPanels.auswertung" class="w-full px-5 py-4 cursor-pointer font-black text-blue-800 uppercase tracking-wider text-xs bg-blue-50 hover:bg-blue-100/70 transition flex justify-between items-center text-left">
         <div class="flex items-center gap-2"><span>📊</span> Auswertung</div>
-      </summary>
-      <div class="p-5 border-t border-blue-200 bg-white">
+        <span class="text-blue-700 text-sm font-normal">{{ openPanels.auswertung ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.auswertung" class="p-5 border-t border-blue-200 bg-white">
         <button type="button" @click.prevent="openReport" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition">
           🖨️ QM-Dashboard & PDF-Export öffnen
         </button>
       </div>
-    </details>
+    </div>
 
-    <!-- VORLAGENVERWALTUNG -->
-    <details class="bg-white rounded-2xl shadow-sm border-2 border-purple-300 overflow-hidden"
-             :open="openPanels.vorlagen">
-      <summary @click.prevent="openPanels.vorlagen = !openPanels.vorlagen" class="px-5 py-4 cursor-pointer font-black text-purple-800 uppercase tracking-wider text-xs bg-purple-50 hover:bg-purple-100/70 transition flex justify-between items-center">
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-purple-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.vorlagen = !openPanels.vorlagen" class="w-full px-5 py-4 cursor-pointer font-black text-purple-800 uppercase tracking-wider text-xs bg-purple-50 hover:bg-purple-100/70 transition flex justify-between items-center text-left">
         <div class="flex items-center gap-2"><span>🛠️</span> Vorlagen verwalten</div>
-      </summary>
-      <div class="p-5 border-t border-purple-200 bg-white space-y-4">
+        <span class="text-purple-700 text-sm font-normal">{{ openPanels.vorlagen ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.vorlagen" class="p-5 border-t border-purple-200 bg-white space-y-4">
        
         <div class="p-4 bg-purple-50/50 border border-purple-200 rounded-xl">
           <span class="text-[10px] font-black text-purple-800 uppercase block mb-2">➕ Neue Dienstrolle erstellen</span>
@@ -329,15 +321,14 @@ const toggleCredentialsEdit = (id) => {
           </div>
         </div>
       </div>
-    </details>
+    </div>
     
-    <!-- RÄUME VERWALTEN -->
-    <details class="bg-white rounded-2xl shadow-sm border-2 border-teal-300 overflow-hidden"
-             :open="openPanels.raeume">
-      <summary @click.prevent="openPanels.raeume = !openPanels.raeume" class="px-5 py-4 cursor-pointer font-black text-teal-800 uppercase tracking-wider text-xs bg-teal-50 hover:bg-teal-100/70 transition flex justify-between items-center">
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-teal-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.raeume = !openPanels.raeume" class="w-full px-5 py-4 cursor-pointer font-black text-teal-800 uppercase tracking-wider text-xs bg-teal-50 hover:bg-teal-100/70 transition flex justify-between items-center text-left">
         <div class="flex items-center gap-2"><span>🏢</span> Räume & Icons verwalten</div>
-      </summary>
-      <div class="p-5 border-t border-teal-200 space-y-4 bg-white">
+        <span class="text-teal-700 text-sm font-normal">{{ openPanels.raeume ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.raeume" class="p-5 border-t border-teal-200 space-y-4 bg-white">
         
         <div class="space-y-2">
           <div v-for="(cfg, name) in roomsConfig" :key="name" class="flex justify-between items-center p-2 border border-grau-200 rounded-lg bg-grau-50 shadow-3xs">
@@ -359,7 +350,6 @@ const toggleCredentialsEdit = (id) => {
             <button type="button" @click.prevent="addRoom" class="w-full sm:w-auto bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold py-2 px-4 rounded-xl shadow shrink-0 transition">Hinzufügen</button>
           </div>
           
-          <!-- HINT TEXT -->
           <div class="text-[10px] text-teal-800/80 mt-2.5 flex items-center flex-wrap gap-x-1">
             <span>💡 <strong>Tipp für Icons:</strong> Drücke</span>
             <kbd class="bg-white border border-teal-200 px-1.5 py-0.5 rounded shadow-sm font-mono text-[9px] font-bold text-teal-900">Win</kbd>
@@ -376,7 +366,7 @@ const toggleCredentialsEdit = (id) => {
         </div>
 
       </div>
-    </details>
+    </div>
    
   </div>
 </template>

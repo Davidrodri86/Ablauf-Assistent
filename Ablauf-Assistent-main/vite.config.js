@@ -9,6 +9,10 @@ export default defineConfig({
   ],
   server: {
     host: true, // Macht die App im WLAN sichtbar
-    port: 5173
+    port: 5173,
+    watch: {
+      // Verbietet Vite, bei Speicher-Änderungen die Seite neu zu laden!
+      ignored: ['**/praxis_db.json', '**/praxis_datenbank.json']
+    }
   }
 })

@@ -1,4 +1,4 @@
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, unref } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, unref, nextTick } from 'vue';
 import { io } from "socket.io-client";
 
 // ============================================================================
@@ -75,7 +75,7 @@ const state = reactive({
       { time: "08:00 - 08:20", room: "Anmeldung 1", tasks: ["Drucker auffüllen"] },
       { time: "08:20 - 08:55", room: "Labor", tasks: ["Drucker Labor auffüllen"] },
       { time: "08:55 - 09:30", room: "Anmeldung 2", tasks: ["T2med 'To-Do MFAs'"] },
-      { time: "09:30 - 09:45", room: "Hausbesuch (Unterwegs)", tasks: ["🚗 Hausbesuche: Anfahrt"] },
+      { time: "09:30 - 12:00", room: "Hausbesuch (Unterwegs)", tasks: ["🚗 Hausbesuche: Anfahrt"] },
       { time: "09:45 - 10:00", room: "Anmeldung 1", tasks: ["Tasche fertigmachen"] },
       { time: "12:00 - 12:30", room: "Anmeldung 2", tasks: ["Rezepte PATMED"] },
       { time: "12:30 - 13:00", room: "Anmeldung 2", tasks: ["T2med 'To-Do MFAs'"] }
@@ -102,7 +102,7 @@ const realTime = ref(new Date());
 const adminSelectedFunction = ref("Labor");
 const toasts = ref([]);
 const reportModalOpen = ref(false);
-const selectedReportMonth = ref(new Date().toISOString().slice(0, 7)); // YYYY-MM
+const selectedReportMonth = ref(new Date().toISOString().slice(0, 7)); 
 
 // FORMULAR MODALS
 const newEmp = reactive({ id: "", firstName: "", lastName: "", role: "mfa", password: "" });
@@ -184,7 +184,6 @@ const monthlyKPIs = computed(() => {
 });
 
 const monthlyProblemTasks = computed(() => {
-  // Dummy-Daten für das visuelle Dashboard
   return [
     { name: "Doccelerate 'MFA To-Do'", count: 12 },
     { name: "Rezepte PATMED freigeben", count: 8 },
@@ -193,7 +192,6 @@ const monthlyProblemTasks = computed(() => {
 });
 
 const monthlyTimeDrainers = computed(() => {
-  // Dummy-Daten für das visuelle Dashboard
   return [
     { name: "Blutentnahmen & Funktion (08:55 - 09:30)", avgOvertime: 14 },
     { name: "Telefon annehmen (10:15 - 12:00)", avgOvertime: 9 }
@@ -201,7 +199,6 @@ const monthlyTimeDrainers = computed(() => {
 });
 
 const monthlyNotes = computed(() => {
-  // Dummy-Daten für das visuelle Dashboard
   return [
     { date: "02.07", mfa: "CS", task: "Doccelerate Eingang", text: "Software hat heute Morgen 20 Minuten gehangen." },
     { date: "05.07", mfa: "HS", task: "Blutentnahmen", text: "Drei Patienten sind ohne Termin aufgeschlagen, massive Verzögerung." }
@@ -235,13 +232,13 @@ const playSound = (type) => {
     gain.connect(audioCtx.destination);
 
     if (type === 'done') {
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
       gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
       osc.start(); osc.stop(audioCtx.currentTime + 0.3);
     } else if (type === 'overtime') {
       osc.type = 'square';
-      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); 
       gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
       gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
       osc.start(); osc.stop(audioCtx.currentTime + 0.25);
@@ -261,7 +258,7 @@ const removeToast = (id) => {
 
 
 // ============================================================================
-// 4. DATEN, SYNC & LOKALER SERVER
+// 4. DATEN, SYNC & LOKALER SERVER (INKL. ANTI-SPRING-AUTOMATIK)
 // ============================================================================
 
 const login = (userId, pwd) => {
@@ -291,7 +288,9 @@ const logout = () => {
   window.location.reload(); 
 };
 
-const saveState = () => {
+// Nagelneue, asynchrone Speicher-Funktion verhindert jegliches Hochspringen
+const saveState = async () => {
+  const currentScroll = window.scrollY;
   localStorage.setItem('mfa_sim_active', isTestMode.value);
   localStorage.setItem('mfa_sim_day', simulatedDay.value);
   localStorage.setItem('mfa_sim_time', simulatedTime.value);
@@ -301,11 +300,17 @@ const saveState = () => {
   } else {
     localStorage.setItem('mfa_v62_vue_states', JSON.stringify(state));
   }
+  
+  // Warten bis der PC die gesamte Anzeige im Hintergrund neuberechnet hat
+  await nextTick();
+  window.scrollTo({ top: currentScroll, behavior: 'instant' });
+  setTimeout(() => window.scrollTo({ top: currentScroll, behavior: 'instant' }), 10);
+  setTimeout(() => window.scrollTo({ top: currentScroll, behavior: 'instant' }), 30);
 };
 
 
 // ============================================================================
-// 5. MITARBEITER & AUFGABEN LOGIK (CRASH-PROOF)
+// 5. MITARBEITER & AUFGABEN LOGIK (12:00 UHR CS-BÜRO-AUTOMATIK)
 // ============================================================================
 
 const getEmployeeFullName = (mfa) => {
@@ -329,40 +334,79 @@ const isEmployeeFreeToday = (mfa) => {
 const getMfaActiveScheduleAndFunction = (mfa) => {
   try {
     const resolvedMfa = unref(mfa);
+    
     let baseRole = state.employeeData[resolvedMfa]?.role === 'admin' 
       ? unref(adminSelectedFunction) 
       : Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === resolvedMfa);
     
-    if (!baseRole) return { schedule: [], currentFunction: "Pause/Bereitschaft" };
+    if (!baseRole && resolvedMfa !== 'CS') return { schedule: [], currentFunction: "Pause/Bereitschaft" };
 
-    let actualRole = baseRole;
-    let displayFunction = baseRole;
+    let displayFunction = baseRole || "MFA";
+    let scheduleRaw = [];
 
-    if (baseRole && baseRole.toLowerCase().includes('springer')) {
-      let absentRole = null;
-      for (let role of Object.keys(state.functionAssignments)) {
-        if (role !== baseRole) {
-          let assigned = state.functionAssignments[role];
-          if (isEmployeeFreeToday(assigned)) { absentRole = role; break; }
+    const getBlockStartMin = (timeStr) => {
+      if (!timeStr || !timeStr.includes(' - ')) return 0;
+      const parts = timeStr.split(' - ');
+      const [sh, sm] = parts[0].split(':').map(Number);
+      return (sh || 0) * 60 + (sm || 0);
+    };
+
+    function blockTime(b) { return b ? (b.time || b.zeit) : ''; }
+
+    const originalCsRole = Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === 'CS');
+    const originalBueroMfa = state.functionAssignments["MFA Büro"] || "MC";
+
+    if (state.employeeData[resolvedMfa]?.role !== 'admin') {
+      if (resolvedMfa === 'CS') {
+        const myMorningRole = baseRole || "MFA Anmeldung";
+        const morningBlocks = (state.customizableSchedules[myMorningRole] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 720);
+        
+        scheduleRaw = [...morningBlocks, ...afternoonBlocks];
+        displayFunction = `${myMorningRole} / ab 12 Uhr Büro`;
+      } 
+      else if (resolvedMfa === originalBueroMfa) {
+        const morningBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+        const middayBlocks = originalCsRole ? (state.customizableSchedules[originalCsRole] || []).filter(b => {
+          const start = getBlockStartMin(blockTime(b));
+          return start >= 720 && start < 780;
+        }) : [];
+        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 780);
+        
+        scheduleRaw = [...morningBlocks, ...middayBlocks, ...afternoonBlocks];
+        displayFunction = `MFA Büro / 12-13 Uhr ${originalCsRole || 'Vertretung'}`;
+      }
+      else {
+        let actualRole = baseRole;
+        if (baseRole && baseRole.toLowerCase().includes('springer')) {
+          let absentRole = null;
+          for (let role of Object.keys(state.functionAssignments)) {
+            if (role !== baseRole) {
+              let assigned = state.functionAssignments[role];
+              if (isEmployeeFreeToday(assigned)) { absentRole = role; break; }
+            }
+          }
+          if (absentRole) {
+            actualRole = absentRole;
+            displayFunction = `vertritt ${absentRole}`;
+          }
         }
+        scheduleRaw = state.customizableSchedules[actualRole] || [];
       }
-      if (absentRole) {
-        actualRole = absentRole;
-        displayFunction = `vertritt ${absentRole}`;
-      }
+    } else {
+      scheduleRaw = state.customizableSchedules[baseRole] || [];
     }
 
-    let schedule = JSON.parse(JSON.stringify(state.customizableSchedules[actualRole] || []));
+    let schedule = JSON.parse(JSON.stringify(scheduleRaw));
     
-    // SAFETY: Stelle sicher, dass tasks immer ein Array ist
     schedule = schedule.map(block => {
         if (!block.tasks) block.tasks = [];
         return block;
     });
 
     schedule.forEach(block => {
-      if(block && block.time) {
-          const key = `${currentDay.value}||${resolvedMfa}||${block.time}`;
+      if(block && blockTime(block)) {
+          const key = `${currentDay.value}||${resolvedMfa}||${blockTime(block)}`;
           if (state.customTasks[key]) {
             block.tasks.push(...state.customTasks[key]);
           }
@@ -558,6 +602,20 @@ const navigateBlock = (dir) => {
 // 6. ADMIN, KONFIGURATION & MODALS
 // ============================================================================
 
+const toggleAllowedRole = (mfa, role) => {
+  if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {};
+  state.allowedRoles[mfa][role] = state.allowedRoles[mfa][role] === false ? true : false;
+  saveState();
+};
+
+const toggleWeeklyPresence = (mfa, day) => {
+  if (!state.weeklyAttendance[mfa]) state.weeklyAttendance[mfa] = {};
+  state.weeklyAttendance[mfa][day] = state.weeklyAttendance[mfa][day] === false ? true : false;
+  saveState();
+};
+
+const isAllowedRoleConflict = (mfa, role) => state.allowedRoles[unref(mfa)]?.[role] === false;
+
 const addEmployee = () => {
   if (!newEmp.id || !newEmp.firstName) return addToast("⚠️ Kürzel & Vorname erforderlich!");
   const upperId = newEmp.id.toUpperCase();
@@ -670,20 +728,6 @@ const rotateFunctions = () => {
     addToast("⚠️ Keine konfliktfreie Rotation möglich!");
   }
 };
-
-const toggleAllowedRole = (mfa, role) => {
-  if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {};
-  state.allowedRoles[mfa][role] = state.allowedRoles[mfa][role] === false ? true : false;
-  saveState();
-};
-
-const toggleWeeklyPresence = (mfa, day) => {
-  if (!state.weeklyAttendance[mfa]) state.weeklyAttendance[mfa] = {};
-  state.weeklyAttendance[mfa][day] = state.weeklyAttendance[mfa][day] === false ? true : false;
-  saveState();
-};
-
-const isAllowedRoleConflict = (mfa, role) => state.allowedRoles[unref(mfa)]?.[role] === false;
 
 const addPhase = () => {
   try {
@@ -952,7 +996,6 @@ export function useAblaufState() {
     isSetupComplete = true;
 
     onMounted(() => {
-      // LocalStorage initial laden
       try {
         const local = localStorage.getItem('mfa_v62_vue_states');
         if (local) {
@@ -963,7 +1006,6 @@ export function useAblaufState() {
         }
       } catch (e) {}
 
-      // Lokalen Sync Server starten
       try {
         const serverUrl = `http://${window.location.hostname}:3000`;
         socket = io(serverUrl);
@@ -997,7 +1039,6 @@ export function useAblaufState() {
       clockInterval = setInterval(() => {
         realTime.value = new Date();
         
-        // Daily Reset Logik (generiert auch das Dummy-Archiv, falls leer)
         const now = new Date();
         const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
         
@@ -1043,7 +1084,6 @@ export function useAblaufState() {
             }
           });
 
-          // Sound Loop Logik (Piept nur, wenn MFA eingeloggt und im Verzug)
           if (overtimeFound && (curSecs - lastOvertimeBeep >= 30)) {
             playSound('overtime');
             lastOvertimeBeep = curSecs;
@@ -1052,7 +1092,6 @@ export function useAblaufState() {
     });
   }
 
-  // ALLES ZURÜCKGEBEN
   return {
     state, activeMfa, activeBlockIndex, activeView, isTestMode, simulatedDay, simulatedTime, realTime,
     adminSelectedFunction, toasts, reportModalOpen, selectedReportMonth, newEmp, newPhase, newStandardTasks, editingTaskKey,
