@@ -9,12 +9,14 @@ import AdminSchedule from './AdminSchedule.vue';
 import AdminWorkflow from './AdminWorkflow.vue';
 import AdminEmployees from './AdminEmployees.vue';
 import AdminSettings from './AdminSettings.vue';
+import AdminSpecialPlaner from './AdminSpecialPlaner.vue';
 
 const savedState = localStorage.getItem('praxis_admin_panels');
 const defaultPanels = {
   auswertung: false,
   dienstplanung: false,
   arbeitsablaeufe: false,
+  spezialplaene: false, 
   praxisfuhrung: false
 };
 const parsedState = savedState ? JSON.parse(savedState) : {};
@@ -60,11 +62,21 @@ const {
 
     <div class="bg-white rounded-2xl shadow-sm border-2 border-emerald-400 overflow-hidden">
       <button type="button" @click.prevent="openPanels.arbeitsablaeufe = !openPanels.arbeitsablaeufe" class="w-full px-5 py-4 cursor-pointer font-black text-emerald-900 uppercase tracking-wider text-xs bg-emerald-50 hover:bg-emerald-100/70 transition flex justify-between items-center text-left">
-        <div class="flex items-center gap-2"><span>🛠️</span> Arbeitsabläufe</div>
+        <div class="flex items-center gap-2"><span>🛠️</span> Dienstrollen</div>
         <span class="text-emerald-700 text-sm font-normal">{{ openPanels.arbeitsablaeufe ? '▲' : '▼' }}</span>
       </button>
       <div v-show="openPanels.arbeitsablaeufe" class="p-5 border-t border-emerald-200 bg-white">
         <AdminWorkflow />
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-fuchsia-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.spezialplaene = !openPanels.spezialplaene" class="w-full px-5 py-4 cursor-pointer font-black text-fuchsia-900 uppercase tracking-wider text-xs bg-fuchsia-50 hover:bg-fuchsia-100/70 transition flex justify-between items-center text-left">
+        <div class="flex items-center gap-2"><span>🌟</span> Wochenübersicht & Individuelle Anpassung</div>
+        <span class="text-fuchsia-700 text-sm font-normal">{{ openPanels.spezialplaene ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.spezialplaene" class="p-5 border-t border-fuchsia-200 bg-white">
+        <AdminSpecialPlaner />
       </div>
     </div>
 

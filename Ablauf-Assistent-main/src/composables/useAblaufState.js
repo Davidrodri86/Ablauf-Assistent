@@ -49,6 +49,8 @@ const state = reactive({
   weeklyAttendance: JSON.parse(JSON.stringify(defaultWeeklyAttendance)),
   earlyFeierabend: {},
   customizableSchedules: JSON.parse(JSON.stringify(defaultSchedules)),
+  
+  employeeDaySchedules: {},
 
   userCheckedStates: {},
   taskTimestamps: {},
@@ -67,12 +69,24 @@ const enforceSystemTemplates = () => {
   if (state.overtimeBeepInterval === undefined) {
     state.overtimeBeepInterval = 30;
   }
-  if (!state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"]) {
-    state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"] = JSON.parse(JSON.stringify(defaultSchedules["Sonderzeit MC (13-14 Uhr)"]));
+  
+  if (state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"]) {
+    delete state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"];
   }
-  if (!state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"]) {
-    state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"] = JSON.parse(JSON.stringify(defaultSchedules["Donnerstag Büro (12-13 Uhr)"]));
+  if (state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"]) {
+    delete state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"];
   }
+  if (state.functionAssignments["Sonderzeit MC (13-14 Uhr)"]) {
+    delete state.functionAssignments["Sonderzeit MC (13-14 Uhr)"];
+  }
+  if (state.functionAssignments["Donnerstag Büro (12-13 Uhr)"]) {
+    delete state.functionAssignments["Donnerstag Büro (12-13 Uhr)"];
+  }
+  
+  if (!state.employeeDaySchedules) {
+    state.employeeDaySchedules = {};
+  }
+  
   if (!state.failCategories || state.failCategories.length === 0) {
     state.failCategories = [
       { name: "🚨 Notfall / Akutpatient", requiresText: false },
@@ -112,12 +126,12 @@ const activeView = ref(
 );
 
 const realTime = ref(new Date());
-const adminSelectedFunction = ref("MFA Labor");
+const adminSelectedFunction = ref(Object.keys(state.customizableSchedules)[0] || "MFA Labor");
 const toasts = ref([]);
 
 // REPORTING REFS
 const reportModalOpen = ref(false);
-const reportViewMode = ref("month"); // 'month' oder 'day'
+const reportViewMode = ref("month"); 
 const selectedReportMonth = ref(new Date().toISOString().slice(0, 7));
 const selectedReportDate = ref(new Date().toISOString().slice(0, 10));
 const selectedReportMfa = ref("Alle");
@@ -160,7 +174,6 @@ let audioCtx = null;
 let clockInterval = null;
 let isSetupComplete = false;
 let lastOvertimeBeep = 0;
-
 
 // ============================================================================
 // 2. COMPUTED PROPERTIES (GETTER)
@@ -220,7 +233,7 @@ const isMfaOffOnDate = (dateStr, mfa) => {
   const resolvedMfa = unref(mfa);
   if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
   const [year, month, day] = dateStr.split('-');
-  const dateObj = new Date(year, parseInt(month) - 1, parseInt(day));
+  const dateObj = new Date(year, parseInt(month, 10) - 1, parseInt(day, 10));
   const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][dateObj.getDay()];
   return state.weeklyAttendance[resolvedMfa]?.[dayShort] === false;
 };
@@ -282,7 +295,7 @@ const dailyReportKPIs = computed(() => {
 
 const weekdayPerformance = computed(() => {
   const [year, month] = selectedReportMonth.value.split('-');
-  const daysInMonth = new Date(year, parseInt(month), 0).getDate();
+  const daysInMonth = new Date(year, parseInt(month, 10), 0).getDate();
   const mfaFilter = selectedReportMfa.value;
   const todayStr = getTodayDateString();
 
@@ -296,7 +309,7 @@ const weekdayPerformance = computed(() => {
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${month}-${String(d).padStart(2, '0')}`;
-    const dateObj = new Date(year, parseInt(month) - 1, d);
+    const dateObj = new Date(year, parseInt(month, 10) - 1, d);
     const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][dateObj.getDay()];
 
     if (!statsByDay[dayShort]) continue;
@@ -482,8 +495,6 @@ const reportDailyDetailedTasks = computed(() => {
     if (isPracticeClosedDate(targetDate, dayShort).closed) return;
     if (isMfaOffOnDate(targetDate, mfa)) return; 
 
-    // Wir übergeben den Wochentag an die Abfrage, damit auch in der Historie erkannt wird,
-    // wer an diesem Tag abwesend war und vom Springer vertreten wurde.
     const { schedule, currentFunction } = getMfaActiveScheduleAndFunction(mfa, dayShort);
     const mfaTasks = [];
     let total = 0, done = 0;
@@ -531,15 +542,14 @@ const reportDailyDetailedTasks = computed(() => {
 
 const daysInCurrentMonth = computed(() => {
   const [year, month] = selectedReportMonth.value.split('-');
-  return new Date(year, parseInt(month), 0).getDate();
+  return new Date(year, parseInt(month, 10), 0).getDate();
 });
 
 const currentMonthName = computed(() => {
   const [year, month] = selectedReportMonth.value.split('-');
-  const date = new Date(year, parseInt(month) - 1, 1);
+  const date = new Date(year, parseInt(month, 10) - 1, 1);
   return date.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 });
-
 
 // ============================================================================
 // 3. SOUND & UI UTILITIES
@@ -567,7 +577,7 @@ const playSound = (type) => {
       gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
       osc.start(); osc.stop(audioCtx.currentTime + 0.25);
     }
-  } catch (e) {}
+  } catch (e) { /* ignore */ }
 };
 
 const addToast = (text) => {
@@ -592,12 +602,15 @@ const copyExportCode = () => {
     textArea.value = exportCodeModal.code;
     document.body.appendChild(textArea);
     textArea.focus(); textArea.select();
-    try { document.execCommand('copy'); addToast("📋 Code erfolgreich kopiert!"); }
-    catch (err) { addToast("⚠️ Bitte Text manuell kopieren."); }
+    try { 
+      document.execCommand('copy'); 
+      addToast("📋 Code erfolgreich kopiert!"); 
+    } catch (err) { 
+      addToast("⚠️ Bitte Text manuell kopieren."); 
+    }
     document.body.removeChild(textArea);
   }
 };
-
 
 // ============================================================================
 // 4. DATEN, SYNC & LOKALER SERVER
@@ -630,7 +643,6 @@ const saveState = async () => {
   await nextTick(); window.scrollTo({ top: currentScroll, behavior: 'instant' });
 };
 
-
 // ============================================================================
 // 5. MITARBEITER & AUFGABEN LOGIK
 // ============================================================================
@@ -656,21 +668,50 @@ const isEmployeeFreeToday = (mfa) => {
 // ============================================================================
 // DIE ÜBERARBEITETE SPRINGER- & DIENSTPLANLOGIK
 // ============================================================================
+
+const getSpringerSubstitution = (dayKey) => {
+  // 1. Zuerst prüfen wir, wer im regulären Dienstplan fehlt
+  for (let role of Object.keys(state.functionAssignments)) {
+    if (!role.toLowerCase().includes('springer')) {
+      let assignedMfa = state.functionAssignments[role];
+      if (assignedMfa && assignedMfa !== 'Frei' && state.employeeData[assignedMfa]?.role !== 'admin') {
+        if (state.weeklyAttendance[assignedMfa]?.[dayKey] === false) {
+          return { targetRole: role, targetMfa: assignedMfa };
+        }
+      }
+    }
+  }
+
+  // 2. Erweitert: Suche nach JEDER Haupt-MFA, die heute fehlt 
+  const realMfas = Object.keys(state.employeeData).filter(m => state.employeeData[m].role !== 'admin');
+  for (let mfa of realMfas) {
+    if (state.weeklyAttendance[mfa]?.[dayKey] === false) {
+       let usualRole = Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === mfa) || "MFA Anmeldung";
+       return { targetRole: usualRole, targetMfa: mfa };
+    }
+  }
+
+  return null; // Niemand fehlt heute!
+};
+
 const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
   try {
     enforceSystemTemplates();
     const resolvedMfa = unref(mfa);
     const dayKey = customDayStr || currentDay.value;
+    
     let baseRole = state.employeeData[resolvedMfa]?.role === 'admin'
       ? unref(adminSelectedFunction)
       : Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === resolvedMfa);
 
-    if (!baseRole && resolvedMfa !== 'CS') return { schedule: [], currentFunction: "Pause/Bereitschaft" };
+    if (!baseRole && resolvedMfa !== 'CS') {
+      return { schedule: [], currentFunction: "Pause/Bereitschaft" };
+    }
 
     let displayFunction = baseRole || "MFA";
     let scheduleRaw = [];
-    let targetEmp = resolvedMfa;
     let targetRole = baseRole;
+    let targetEmp = resolvedMfa;
 
     const getBlockStartMin = (timeStr) => {
       if (!timeStr || !timeStr.includes(' - ')) return 0;
@@ -684,75 +725,67 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
     const originalCsRole = Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === 'CS');
     const originalBueroMfa = state.functionAssignments["MFA Büro"] || "MC";
 
-    const isEmployeeFreeOnDay = (empId, dKey) => {
-      if (!empId || empId === 'Frei') return false;
-      if (state.employeeData[empId]?.role === 'admin') return false;
-      return state.weeklyAttendance[empId]?.[dKey] === false;
-    };
-
     if (state.employeeData[resolvedMfa]?.role !== 'admin') {
-      // 1. VERTRETUNGS-RADAR FÜR DEN SPRINGER
-      // Wenn die eingeteilte Rolle "Springer" enthält, prüfen wir systematisch,
-      // ob am ausgewählten Wochentag eine reguläre Kollegin frei hat.
-      if (baseRole && baseRole.toLowerCase().includes('springer')) {
-        for (let role of Object.keys(state.functionAssignments)) {
-          if (role !== baseRole) {
-            let assigned = state.functionAssignments[role];
-            // Sobald wir die abwesende MFA finden, übernimmt der Springer deren Rolle & Dienstplan
-            if (isEmployeeFreeOnDay(assigned, dayKey)) {
-              targetRole = role;
-              targetEmp = assigned; // Wir leihen uns temporär die Identität zur Erstellung des Plans
-              displayFunction = `Springer (vertritt ${role})`;
-              break;
-            }
+      
+      // 1. Hat die MFA für DIESE Basis-Rolle (z.B. Springer) einen eigenen Spezialplan?
+      const specialScheduleList = state.employeeDaySchedules?.[resolvedMfa]?.[baseRole]?.[dayKey];
+      const hasSpecialSchedule = specialScheduleList && specialScheduleList.length > 0;
+
+      if (hasSpecialSchedule) {
+        scheduleRaw = specialScheduleList;
+        
+        // Anzeige-Text anpassen
+        if (baseRole && baseRole.toLowerCase().includes('springer')) {
+          const sub = getSpringerSubstitution(dayKey);
+          if (sub) {
+            displayFunction = `Springer (vertritt ${sub.targetMfa} / Spezialplan)`;
+          } else {
+            displayFunction = `${baseRole} (Spezialplan ${dayKey})`;
+          }
+        } else {
+          displayFunction = `${baseRole} (Spezialplan ${dayKey})`;
+        }
+      } 
+      else {
+        // 2. Kein Spezialplan -> Standard-Logik & Vertretung laden
+        if (baseRole && baseRole.toLowerCase().includes('springer')) {
+          const substitution = getSpringerSubstitution(dayKey);
+          if (substitution) {
+            targetRole = substitution.targetRole;
+            targetEmp = substitution.targetMfa;
+            displayFunction = `Springer (vertritt ${substitution.targetMfa})`;
           }
         }
-      }
 
-      // 2. DIENSTPLAN ERSTELLEN
-      // Wir konstruieren die Zeitfenster anhand des ermittelten Ziel-Mitarbeiters
-      if (targetEmp === 'CS') {
-        const myMorningRole = targetRole || "MFA Anmeldung";
-        const morningBlocks = (state.customizableSchedules[myMorningRole] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
-        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 720);
-        scheduleRaw = [...morningBlocks, ...afternoonBlocks];
-        if (!displayFunction.includes('vertritt')) displayFunction = `${myMorningRole} / ab 12 Uhr Büro`;
-      }
-      else if (targetEmp === originalBueroMfa) {
-        const morningBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
-
-        let middayBlocks = [];
-        if (dayKey === 'Do' || isEmployeeFreeOnDay('CS', dayKey)) {
-          middayBlocks = state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"] || [];
-        } else {
+        if (targetEmp === 'CS') {
+          const myMorningRole = targetRole || "MFA Anmeldung";
+          const morningBlocks = (state.customizableSchedules[myMorningRole] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+          const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 720);
+          scheduleRaw = [...morningBlocks, ...afternoonBlocks];
+          if (!displayFunction.includes('vertritt')) displayFunction = `${myMorningRole} / ab 12 Uhr Büro`;
+        }
+        else if (targetEmp === originalBueroMfa && !baseRole.toLowerCase().includes('springer')) {
+          const morningBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+          let middayBlocks = [];
+          
           middayBlocks = originalCsRole ? (state.customizableSchedules[originalCsRole] || []).filter(b => {
             const start = getBlockStartMin(blockTime(b));
             return start >= 720 && start < 780;
           }) : [];
-        }
 
-        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 780);
-        scheduleRaw = [...morningBlocks, ...middayBlocks, ...afternoonBlocks];
+          const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 780);
+          scheduleRaw = [...morningBlocks, ...middayBlocks, ...afternoonBlocks];
 
-        if (!displayFunction.includes('vertritt')) {
-          displayFunction = (dayKey === 'Do' || isEmployeeFreeOnDay('CS', dayKey))
-            ? `MFA Büro (Donnerstags-Plan)`
-            : `MFA Büro / 12-13 Uhr ${originalCsRole || 'Vertretung'}`;
+          if (!displayFunction.includes('vertritt')) {
+            displayFunction = `MFA Büro / 12-13 Uhr ${originalCsRole || 'Vertretung'}`;
+          }
         }
-      }
-      else {
-        // Falls niemand abwesend war oder es sich um eine Standardrolle handelt,
-        // wird exakt der dazugehörige Plan (z. B. "Springer") geladen
-        scheduleRaw = state.customizableSchedules[targetRole] || [];
+        else {
+          scheduleRaw = state.customizableSchedules[targetRole] || [];
+        }
       }
     } else {
       scheduleRaw = state.customizableSchedules[baseRole] || [];
-    }
-
-    // Zusätzliche Sonderzeiten (wie z. B. bei MC) anhängen
-    if (resolvedMfa === 'MC' || targetEmp === 'MC') {
-      const mcExtra = state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"] || [];
-      scheduleRaw = [...scheduleRaw, ...mcExtra];
     }
 
     let schedule = JSON.parse(JSON.stringify(scheduleRaw));
@@ -764,14 +797,16 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
     schedule = schedule.map(block => { if (!block.tasks) block.tasks = []; return block; });
 
     schedule.forEach(block => {
-      if(block && blockTime(block)) {
+      if (block && blockTime(block)) {
         const key = `${dayKey}||${resolvedMfa}||${blockTime(block)}`;
         if (state.customTasks[key]) block.tasks.push(...state.customTasks[key]);
       }
     });
 
     return { schedule, currentFunction: displayFunction };
-  } catch(e) { return { schedule: [], currentFunction: "Systemfehler" }; }
+  } catch (e) { 
+    return { schedule: [], currentFunction: "Systemfehler" }; 
+  }
 };
 
 const getMfaCurrentStatus = (mfa) => {
@@ -812,7 +847,9 @@ const getMfaCurrentStatus = (mfa) => {
     }
 
     return { room: activeBlock.room || "Unbekannt", time: activeBlock.time || "", tasks: activeBlock.tasks || [], nextInfo, blockIndex: blockIdx, activeBlockTasks: activeBlock.tasks || [] };
-  } catch(e) { return { room: "Fehler", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] }; }
+  } catch (e) { 
+    return { room: "Fehler", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] }; 
+  }
 };
 
 const getMfaRadarStatus = (mfa) => {
@@ -882,7 +919,9 @@ const getMfaRadarStatus = (mfa) => {
       blockIndex: blockIdx,
       isDelayed
     };
-  } catch(e) { return { isFeierabend: true }; }
+  } catch (e) { 
+    return { isFeierabend: true }; 
+  }
 };
 
 
@@ -910,7 +949,9 @@ const getMfaCompletionStats = (mfa, customDayStr = null) => {
       }
     });
     return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
-  } catch(e) { return { total: 0, done: 0, percent: 0 }; }
+  } catch (e) { 
+    return { total: 0, done: 0, percent: 0 }; 
+  }
 };
 
 const getActiveBlock = (mfa) => {
@@ -976,7 +1017,7 @@ const toggleTaskChecked = (mfa, bIdx, tIdx, targetState, reasonText = null) => {
       if (!state.phaseStates[pKey].start) state.phaseStates[pKey].start = Date.now();
     }
     saveState();
-  } catch(e) {}
+  } catch (e) { /* ignore */ }
 };
 
 const triggerFailTask = (mfa, bIdx, tIdx, taskName) => {
@@ -1105,7 +1146,9 @@ const getActivePhaseTimer = (mfa, bIdx) => {
       text: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} Min`,
       isOvertime
     };
-  } catch (e) { return null; }
+  } catch (e) { 
+    return null; 
+  }
 };
 
 const getPhaseBadgeClass = (mfa, bIdx) => {
@@ -1116,8 +1159,60 @@ const getPhaseBadgeClass = (mfa, bIdx) => {
 };
 
 // ============================================================================
-// 6. ADMIN & MODALS
+// 6. ADMIN & MODALS (+ NEUE FUNKTIONEN FÜR SPEZIFISCHE TAGESPLÄNE)
 // ============================================================================
+
+const addEmployeeDayPhase = (mfa, role, day, time, room, firstTask) => {
+  if (!time || !firstTask) {
+    return addToast("⚠️ Zeit und erste Aufgabe erforderlich!");
+  }
+  if (!state.employeeDaySchedules[mfa]) {
+    state.employeeDaySchedules[mfa] = {};
+  }
+  if (!state.employeeDaySchedules[mfa][role]) {
+    state.employeeDaySchedules[mfa][role] = {};
+  }
+  if (!state.employeeDaySchedules[mfa][role][day]) {
+    state.employeeDaySchedules[mfa][role][day] = [];
+  }
+  
+  state.employeeDaySchedules[mfa][role][day].push({ 
+    time: time.trim(), 
+    room: room || "Labor", 
+    tasks: [firstTask.trim()] 
+  });
+  
+  saveState(); 
+  addToast(`Spezifischer Zeitraum hinzugefügt!`);
+};
+
+const deleteEmployeeDayPhase = (mfa, role, day, bIdx) => {
+  if (state.employeeDaySchedules[mfa]?.[role]?.[day]) {
+    state.employeeDaySchedules[mfa][role][day].splice(bIdx, 1);
+    saveState(); 
+    addToast("Zeitraum im Spezialplan gelöscht!");
+  }
+};
+
+const addEmployeeDayTask = (mfa, role, day, bIdx, taskText) => {
+  const task = taskText?.trim(); 
+  if (!task) return;
+  
+  if (!state.employeeDaySchedules[mfa]?.[role]?.[day]?.[bIdx]) return;
+  
+  if (!state.employeeDaySchedules[mfa][role][day][bIdx].tasks) {
+    state.employeeDaySchedules[mfa][role][day][bIdx].tasks = [];
+  }
+  state.employeeDaySchedules[mfa][role][day][bIdx].tasks.push(task);
+  saveState();
+};
+
+const deleteEmployeeDayTask = (mfa, role, day, bIdx, tIdx) => {
+  if (state.employeeDaySchedules[mfa]?.[role]?.[day]?.[bIdx]?.tasks) {
+    state.employeeDaySchedules[mfa][role][day][bIdx].tasks.splice(tIdx, 1);
+    saveState();
+  }
+};
 
 const toggleAllowedRole = (mfa, role) => {
   if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {};
@@ -1295,13 +1390,18 @@ const rotateFunctions = () => {
   const roles = Object.keys(state.functionAssignments);
   const currentMfas = roles.map(r => state.functionAssignments[r] || "Frei");
   let shiftAmount = 1, validShiftFound = false, shifted = [];
-  while(shiftAmount < currentMfas.length && !validShiftFound) {
+  while (shiftAmount < currentMfas.length && !validShiftFound) {
     shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
     if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[roles[idx]] !== false)) validShiftFound = true;
     else shiftAmount++;
   }
-  if (validShiftFound) { roles.forEach((r, i) => state.functionAssignments[r] = shifted[i]); saveState(); addToast("Rotiert!"); }
-  else addToast("⚠️ Keine konfliktfreie Rotation möglich!");
+  if (validShiftFound) { 
+    roles.forEach((r, i) => state.functionAssignments[r] = shifted[i]); 
+    saveState(); 
+    addToast("Rotiert!"); 
+  } else {
+    addToast("⚠️ Keine konfliktfreie Rotation möglich!");
+  }
 };
 
 const addPhase = () => {
@@ -1387,7 +1487,7 @@ const sendQuickTask = (mfa) => {
   }
 };
 
-const getDayName = (dayNum) => new Date(selectedReportMonth.value.split('-')[0], parseInt(selectedReportMonth.value.split('-')[1]) - 1, dayNum).toLocaleDateString('de-DE', { weekday: 'short' });
+const getDayName = (dayNum) => new Date(selectedReportMonth.value.split('-')[0], parseInt(selectedReportMonth.value.split('-')[1], 10) - 1, dayNum).toLocaleDateString('de-DE', { weekday: 'short' });
 const openReport = () => { reportModalOpen.value = true; };
 const printReport = () => { window.print(); };
 
@@ -1401,7 +1501,7 @@ const exportCSV = () => {
   for (let dayNum = 1; dayNum <= daysInCurrentMonth.value; dayNum++) {
     const dateStr = `${year}-${month}-${String(dayNum).padStart(2, '0')}`;
     const dateDisplay = `${String(dayNum).padStart(2, '0')}.${month}.`;
-    const dayName = new Date(year, parseInt(month) - 1, dayNum).toLocaleDateString('de-DE', { weekday: 'short' });
+    const dayName = new Date(year, parseInt(month, 10) - 1, dayNum).toLocaleDateString('de-DE', { weekday: 'short' });
     const checkClosed = isPracticeClosedDate(dateStr, dayName.slice(0, 2));
 
     const row = [dateDisplay];
@@ -1445,31 +1545,46 @@ const getArchiveStatsColor = (dayNum, mfa) => {
 const getRoomEmoji = (room) => state.roomsConfig[room]?.emoji || "📍";
 const getRoomBadgeStyle = (room) => state.roomsConfig[room]?.color || "bg-grau-100 text-grau-600";
 const isEmployeeActive = (mfa) => getMfaCurrentStatus(unref(mfa)).room !== "Feierabend" && getMfaCurrentStatus(unref(mfa)).room !== "Freier Tag";
+
 const getEmployeeButtonClass = (mfa) => {
-  const resolvedMfa = unref(mfa), isSel = resolvedMfa === unref(activeMfa), isFree = isEmployeeFreeToday(resolvedMfa), isAdmin = state.employeeData[resolvedMfa]?.role === 'admin';
+  const resolvedMfa = unref(mfa);
+  const isSel = resolvedMfa === unref(activeMfa);
+  const isFree = isEmployeeFreeToday(resolvedMfa);
+  const isAdmin = state.employeeData[resolvedMfa]?.role === 'admin';
   if (isSel) return isAdmin ? 'bg-gradient-to-br from-gold-400 to-gold-600 text-grau-900 border-gold-300 ring-2 ring-gold-300/50 shadow-md transform scale-105' : 'bg-white text-grau-900 border-transparent ring-2 ring-white/30 shadow-md transform scale-105';
   return isFree ? 'bg-grau-800 border-grau-700 text-grau-500 opacity-60 hover:bg-grau-700' : 'bg-grau-800 border-grau-600 text-grau-300 hover:bg-grau-700 hover:text-white';
 };
-const setActiveMfa = (mfa) => { activeMfa.value = mfa; activeBlockIndex.value = 0; activeView.value = state.employeeData[mfa]?.role === 'admin' ?
-'admin_radar' : 'phase'; };
+
+const setActiveMfa = (mfa) => { 
+  activeMfa.value = mfa; 
+  activeBlockIndex.value = 0; 
+  activeView.value = state.employeeData[mfa]?.role === 'admin' ? 'admin_radar' : 'phase'; 
+};
 
 const rotationProjections = computed(() => {
   try {
     const output = [], months = ["JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"], d = new Date();
     let currentMock = { ...state.functionAssignments };
     for (let i = 1; i <= 3; i++) {
-      const fDate = new Date(d.getFullYear(), d.getMonth() + i, 1), roles = Object.keys(currentMock), currentMfas = roles.map(r => currentMock[r] || "Frei");
+      const fDate = new Date(d.getFullYear(), d.getMonth() + i, 1);
+      const roles = Object.keys(currentMock);
+      const currentMfas = roles.map(r => currentMock[r] || "Frei");
       let shiftAmount = 1, validShiftFound = false, shifted = [];
-      while(shiftAmount < currentMfas.length && !validShiftFound) {
+      
+      while (shiftAmount < currentMfas.length && !validShiftFound) {
         shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
         if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[roles[idx]] !== false)) validShiftFound = true;
         else shiftAmount++;
       }
-      if (validShiftFound) roles.forEach((r, idx) => { currentMock[r] = shifted[idx]; });
+      if (validShiftFound) {
+        roles.forEach((r, idx) => { currentMock[r] = shifted[idx]; });
+      }
       output.push({ month: months[fDate.getMonth()], assignments: { ...currentMock } });
     }
     return output;
-  } catch(e) { return []; }
+  } catch (e) { 
+    return []; 
+  }
 });
 
 // ============================================================================
@@ -1490,7 +1605,7 @@ export function useAblaufState() {
             });
           }
         }
-      } catch (e) {}
+      } catch (e) { /* ignore */ }
 
       enforceSystemTemplates();
 
@@ -1506,7 +1621,7 @@ export function useAblaufState() {
           }
         });
         socket.on('disconnect', () => { syncStatusText.value = "Getrennt"; syncStatusDotClass.value = "bg-red-500"; syncActive = false; });
-      } catch (err) {}
+      } catch (err) { /* ignore */ }
 
       clockInterval = setInterval(() => {
         realTime.value = new Date();
@@ -1550,7 +1665,10 @@ export function useAblaufState() {
       }, 1000);
     });
 
-    onBeforeUnmount(() => { if (clockInterval) clearInterval(clockInterval); if (socket) socket.disconnect(); });
+    onBeforeUnmount(() => { 
+      if (clockInterval) clearInterval(clockInterval); 
+      if (socket) socket.disconnect(); 
+    });
 
     watch([isTestMode, simulatedDay, simulatedTime], () => {
       saveState();
@@ -1565,6 +1683,7 @@ export function useAblaufState() {
         const { schedule } = getMfaActiveScheduleAndFunction(activeMfa.value);
         const curMin = currentTimeMinutes.value, curSecs = isTestMode.value ? (curMin * 60) + realTime.value.getSeconds() : Math.floor(Date.now() / 1000);
         let overtimeFound = false;
+        
         schedule.forEach((phase, idx) => {
           const pState = state.phaseStates[`${currentDay.value}_${activeMfa.value}_${idx}`] || {};
           if (!pState.stop && phase.room !== "Feierabend" && phase?.tasks?.length > 0 && phase?.time?.includes(' - ')) {
@@ -1572,8 +1691,12 @@ export function useAblaufState() {
             if (curMin >= (eh * 60 + em)) overtimeFound = true;
           }
         });
-        if (overtimeFound && (curSecs - lastOvertimeBeep >= interval)) { playSound('overtime'); lastOvertimeBeep = curSecs; }
-      } catch(e) {}
+        
+        if (overtimeFound && (curSecs - lastOvertimeBeep >= interval)) { 
+          playSound('overtime'); 
+          lastOvertimeBeep = curSecs; 
+        }
+      } catch (e) { /* ignore */ }
     });
   }
 
@@ -1593,6 +1716,9 @@ export function useAblaufState() {
     toggleAllowedRole, toggleWeeklyPresence, toggleEarlyFeierabend, addPhase, deletePhase, addStandardTask, deleteStandardTask,
     startInlineEdit, saveInlineTask, triggerRenameRole, saveRenameRole, deleteRole, addNewRole, isAllowedRoleConflict,
     addRoom, deleteRoom, updateFailCategory, addFailCategory, deleteFailCategory, addHoliday, deleteHoliday, openNoteEditor, saveTaskNote, deleteTaskNote, addCustomTask, sendQuickTask,
+
+    addEmployeeDayPhase, deleteEmployeeDayPhase, addEmployeeDayTask, deleteEmployeeDayTask,
+    getSpringerSubstitution,
 
     getTaskCheckedState, toggleTaskChecked, getTaskTextClass, getTaskContainerClass, getTaskNote,
     getTaskTimestamp, getTaskDelay, getPhaseOverdue,
