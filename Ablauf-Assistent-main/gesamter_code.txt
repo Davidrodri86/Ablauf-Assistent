@@ -1,0 +1,2862 @@
+
+// ============================================================
+// DATEI: src/App.vue
+// ============================================================
+
+<script setup>
+import { onMounted, unref } from 'vue';
+import { useAblaufState } from './composables/useAblaufState';
+
+import LoginScreen from './components/LoginScreen.vue';
+import HeaderSection from './components/HeaderSection.vue';
+import TeamRadar from './components/TeamRadar.vue';
+import AdminPanel from './components/AdminPanel.vue';
+import TaskChecklist from './components/TaskChecklist.vue';
+
+const {
+  state,
+  isLoggedIn,
+  activeMfa,
+  isAdminActive,
+  toasts,
+  removeToast,
+  confirmModal,
+  noteModal,
+  reportModalOpen,
+  renameRoleModal,
+  daysInCurrentMonth,
+  currentMonthName,
+  getDayName,
+  getArchiveStats,
+  getArchiveStatsColor,
+  getEmployeeFullName,
+  realMfas,
+  printReport,
+  saveTaskNote,
+  deleteTaskNote,
+  saveRenameRole,
+  
+  // QM Dashboard
+  selectedReportMonth,
+  monthlyKPIs,
+  monthlyProblemTasks,
+  monthlyTimeDrainers,
+  monthlyNotes
+} = useAblaufState();
+</script>
+
+<template>
+  <LoginScreen v-if="!isLoggedIn" />
+
+  <div v-else class="flex flex-col min-h-screen bg-grau-50 text-grau-800">
+    <div class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none print:hidden">
+      <transition-group name="toast-fade">
+        <div v-for="toast in toasts" :key="toast.id" class="pointer-events-auto bg-grau-900 border-l-4 border-gold-300 text-white p-4 rounded-xl shadow-xl flex justify-between items-center animate-fade-in">
+          <span class="text-xs font-semibold">{{ toast.text }}</span>
+          <button type="button" @click.prevent="removeToast(toast.id)" class="text-gold-300 hover:text-white ml-3 text-xs font-bold">✕</button>
+        </div>
+      </transition-group>
+    </div>
+
+    <HeaderSection class="print:hidden" />
+
+    <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 print:hidden" :class="isAdminActive ? 'flex flex-col gap-8' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'">
+      <template v-if="isAdminActive">
+        <div class="flex flex-col gap-6">
+           <TaskChecklist />
+        </div>
+        <AdminPanel />
+      </template>
+      <template v-else>
+        <div class="lg:col-span-7 flex flex-col gap-6">
+          <TaskChecklist />
+        </div>
+        <div class="lg:col-span-5 flex flex-col gap-6">
+          <TeamRadar />
+        </div>
+      </template>
+    </main>
+
+    <!-- GLOBALE DIALOG POPUPS -->
+    <div v-if="confirmModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-grau-900/60 backdrop-blur-xs animate-fade-in print:hidden">
+      <div class="bg-white rounded-2xl border border-grau-200 shadow-xl max-w-sm w-full p-6">
+        <div class="flex items-center gap-3 text-red-600 mb-3"><span class="text-2xl">⚠️</span><h3 class="text-lg font-bold">{{ confirmModal.title }}</h3></div>
+        <p class="text-xs text-grau-500 mb-5 leading-relaxed">{{ confirmModal.text }}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click.prevent="confirmModal.show = false" class="px-4 py-2 text-xs font-bold text-grau-600 hover:bg-grau-50 border rounded-xl">Abbrechen</button>
+          <button type="button" @click.prevent="confirmModal.onConfirm" class="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl">Ja, fortfahren</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="noteModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-grau-900/60 backdrop-blur-xs animate-fade-in print:hidden">
+      <div class="bg-white rounded-2xl border border-grau-200 shadow-xl max-w-sm w-full p-6">
+        <div class="flex items-center gap-3 text-gold-600 mb-3"><span class="text-2xl">💬</span><h3 class="text-lg font-bold">Notiz eintragen</h3></div>
+        <p class="text-[11px] text-grau-500 mb-4 bg-grau-50 p-2 rounded border border-grau-200 font-semibold">{{ noteModal.taskName }}</p>
+        <textarea v-model="noteModal.value" rows="3" placeholder="Notieren..." class="w-full text-xs p-3 border rounded-xl outline-none focus:ring-2 focus:ring-gold-500 mb-5 resize-none font-medium"></textarea>
+        <div class="flex justify-between gap-2">
+          <button type="button" @click.prevent="deleteTaskNote" class="px-3 py-2 text-[10px] font-bold text-red-600 hover:bg-red-50 border border-transparent rounded-xl">Löschen</button>
+          <div class="flex gap-2 justify-end flex-grow">
+            <button type="button" @click.prevent="noteModal.show = false" class="px-4 py-2 text-xs font-bold text-grau-600 hover:bg-grau-50 border rounded-xl">Abbrechen</button>
+            <button type="button" @click.prevent="saveTaskNote" class="px-4 py-2 text-xs font-bold text-white bg-gold-500 hover:bg-gold-600 rounded-xl">Speichern</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="renameRoleModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-grau-900/60 backdrop-blur-xs animate-fade-in print:hidden">
+      <div class="bg-white rounded-2xl border border-grau-200 shadow-xl max-w-sm w-full p-6">
+        <div class="flex items-center gap-3 text-amber-800 mb-3"><span class="text-2xl">✏️</span><h3 class="text-lg font-bold">Rolle umbenennen</h3></div>
+        <input type="text" v-model="renameRoleModal.value" class="w-full text-xs px-3 py-2.5 bg-grau-50 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 mb-5 font-bold">
+        <div class="flex justify-end gap-2">
+          <button type="button" @click.prevent="renameRoleModal.show = false" class="px-4 py-2 text-xs font-bold text-grau-600 hover:bg-grau-50 border rounded-xl">Abbrechen</button>
+          <button type="button" @click.prevent="saveRenameRole" class="px-4 py-2 text-xs font-bold text-white bg-amber-700 hover:bg-amber-800 rounded-xl">Speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- QM-DASHBOARD / REPORT MODAL (DRUCKBAR)                    -->
+    <!-- ========================================================= -->
+    <div v-if="reportModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-grau-900/80 backdrop-blur-sm animate-fade-in print:relative print:inset-auto print:bg-white print:p-0 print:block">
+      
+      <div class="bg-white rounded-3xl border border-grau-200 shadow-2xl w-full max-w-7xl max-h-[95vh] flex flex-col overflow-hidden print:shadow-none print:border-none print:max-h-none print:rounded-none">
+        
+        <!-- Header -->
+        <div class="p-6 border-b flex justify-between items-center bg-grau-50 print:bg-white print:border-b-2 print:border-grau-900 print:pb-4 print:px-0">
+          <div class="flex items-center gap-4">
+            <div class="bg-blue-600 text-white p-3 rounded-2xl print:bg-white print:text-blue-700 print:p-0 print:border-none">
+              <span class="text-3xl leading-none block">📊</span>
+            </div>
+            <div>
+              <h3 class="text-2xl font-black text-grau-900 tracking-tight">Qualitätsmanagement-Report</h3>
+              <div class="flex items-center gap-3 mt-2">
+                <input type="month" v-model="selectedReportMonth" class="text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1 cursor-pointer outline-none focus:ring-2 focus:ring-blue-500 print:hidden transition shadow-sm" title="Auswertungsmonat wählen">
+                <span class="text-sm text-grau-500 font-bold uppercase tracking-wider hidden print:inline">{{ currentMonthName }}</span>
+                <span class="text-sm text-grau-500 font-bold uppercase tracking-wider">| {{ state.practiceName }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-3 print:hidden">
+            <button type="button" @click.prevent="reportModalOpen = false" class="px-5 py-2.5 text-sm font-bold text-grau-600 hover:bg-grau-200 bg-grau-100 border border-grau-200 rounded-xl transition">Schließen</button>
+            <button type="button" @click.prevent="printReport" class="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md rounded-xl flex items-center gap-2 transition">🖨️ PDF-Export</button>
+          </div>
+        </div>
+
+        <!-- Dashboard Content -->
+        <div class="p-6 sm:p-8 overflow-y-auto flex-grow bg-grau-50/50 print:p-0 print:bg-white space-y-8" id="reportModalPrintable">
+          
+          <!-- KPI Row (3 Spalten) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 print:grid-cols-3">
+            
+            <!-- KPI 1: Gesamt-Score -->
+            <div class="bg-white rounded-2xl p-6 border border-grau-200 shadow-sm flex flex-col print:border-grau-300">
+              <span class="text-xs font-black text-grau-400 uppercase tracking-widest mb-4">Praxis-Performance</span>
+              <div class="flex items-end gap-3 mb-2">
+                <span class="text-5xl font-black" :class="(monthlyKPIs?.percent || 0) >= 90 ? 'text-emerald-500' : 'text-amber-500'">{{ monthlyKPIs?.percent || 0 }}%</span>
+              </div>
+              <p class="text-sm font-semibold text-grau-600 mt-auto">{{ monthlyKPIs?.done || 0 }} von {{ monthlyKPIs?.total || 0 }} Praxis-Aufgaben wurden diesen Monat erfolgreich abgeschlossen.</p>
+            </div>
+
+            <!-- KPI 2: Liegenbleiber (Problem Tasks) -->
+            <div class="bg-white rounded-2xl p-6 border border-red-200 shadow-sm print:border-grau-300">
+              <div class="flex items-center gap-2 mb-4">
+                <span class="text-red-500">❌</span>
+                <span class="text-xs font-black text-red-800 uppercase tracking-widest">Häufigste Ausfälle</span>
+              </div>
+              <div v-if="monthlyProblemTasks?.length > 0" class="space-y-3">
+                <div v-for="task in monthlyProblemTasks" :key="task.name" class="flex justify-between items-start gap-2 border-b border-grau-100 pb-2 last:border-0 last:pb-0">
+                  <span class="text-xs font-semibold text-grau-800">{{ task.name }}</span>
+                  <span class="text-xs font-black text-red-600 bg-red-50 px-2 py-0.5 rounded">{{ task.count }}x</span>
+                </div>
+              </div>
+              <div v-else class="text-sm text-grau-400 font-medium italic mt-4">Keine unfertigen Aufgaben im Archiv! 🎉</div>
+            </div>
+
+            <!-- KPI 3: Zeitfresser -->
+            <div class="bg-white rounded-2xl p-6 border border-amber-200 shadow-sm print:border-grau-300">
+               <div class="flex items-center gap-2 mb-4">
+                <span class="text-amber-500">⏱️</span>
+                <span class="text-xs font-black text-amber-800 uppercase tracking-widest">Größte Zeitfresser</span>
+              </div>
+              <div v-if="monthlyTimeDrainers?.length > 0" class="space-y-3">
+                <div v-for="phase in monthlyTimeDrainers" :key="phase.name" class="flex justify-between items-start gap-2 border-b border-grau-100 pb-2 last:border-0 last:pb-0">
+                  <span class="text-xs font-semibold text-grau-800">{{ phase.name }}</span>
+                  <span class="text-xs font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded">+{{ phase.avgOvertime }} Min</span>
+                </div>
+              </div>
+              <div v-else class="text-sm text-grau-400 font-medium italic mt-4">Perfektes Zeitmanagement! 🚀</div>
+            </div>
+
+          </div>
+
+          <!-- Unterer Bereich: Notizen & Protokoll -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 print:block print:space-y-8">
+            
+            <!-- Notizen (7 Spalten) -->
+            <div class="lg:col-span-7 print:break-inside-avoid">
+               <div class="flex items-center gap-2 mb-4">
+                <span class="text-lg">💬</span>
+                <h4 class="text-sm font-black text-grau-800 uppercase tracking-widest">Notizen & Vorkommnisse</h4>
+              </div>
+              <div class="bg-white rounded-2xl border border-grau-200 overflow-hidden shadow-sm print:border-grau-300">
+                <div v-if="monthlyNotes?.length > 0" class="max-h-[400px] overflow-y-auto print:max-h-none print:overflow-visible divide-y divide-grau-100">
+                  <div v-for="(note, idx) in monthlyNotes" :key="idx" class="p-4 hover:bg-grau-50 transition">
+                    <div class="flex items-center gap-2 mb-2">
+                      <span class="text-[10px] font-mono font-black text-grau-500 bg-grau-100 px-2 py-0.5 rounded">{{ note.date }}</span>
+                      <span class="text-[10px] font-black text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">{{ note.mfa }}</span>
+                      <span class="text-[10px] font-semibold text-grau-500 truncate">Betrifft: {{ note.task }}</span>
+                    </div>
+                    <p class="text-sm text-grau-800 font-medium leading-relaxed">"{{ note.text }}"</p>
+                  </div>
+                </div>
+                <div v-else class="p-8 text-center text-sm font-medium text-grau-400">Keine Notizen in diesem Monat hinterlegt.</div>
+              </div>
+            </div>
+
+            <!-- Tagesprotokoll (5 Spalten) -->
+            <div class="lg:col-span-5 print:break-before-page">
+              <div class="flex items-center gap-2 mb-4">
+                <span class="text-lg">📅</span>
+                <h4 class="text-sm font-black text-grau-800 uppercase tracking-widest">Tagesprotokoll</h4>
+              </div>
+              <div class="bg-white rounded-2xl border border-grau-200 overflow-hidden shadow-sm print:border-grau-300">
+                 <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr class="bg-grau-100 border-b border-grau-200 print:bg-grau-50">
+                          <th class="p-3 font-black text-grau-800">Datum</th>
+                          <th v-for="mfa in realMfas" :key="mfa" class="p-3 font-black text-grau-800 border-l text-center">{{ mfa }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="dayNum in daysInCurrentMonth" :key="dayNum" class="border-b border-grau-100 last:border-0 hover:bg-blue-50/30 transition-colors">
+                          <td class="p-3 font-mono font-bold text-grau-700 whitespace-nowrap">
+                            {{ String(dayNum).padStart(2,'0') }}.{{ selectedReportMonth.split('-')[1] }}
+                            <span class="text-[9px] ml-1 opacity-60 uppercase">{{ getDayName(dayNum) }}</span>
+                          </td>
+                          <td v-for="mfa in realMfas" :key="mfa" class="p-3 border-l text-center align-middle">
+                            <div v-if="getArchiveStats(dayNum, mfa)" class="font-bold text-xs" :class="getArchiveStatsColor(dayNum, mfa)">
+                              {{ Math.round((getArchiveStats(dayNum, mfa).done / getArchiveStats(dayNum, mfa).total) * 100) }}%
+                            </div>
+                            <span v-else class="text-grau-300 italic text-[10px]">-</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                 </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</template>
+
+<style>
+/* CSS für das Ausblenden beim Drucken */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #reportModalPrintable, #reportModalPrintable * {
+    visibility: visible;
+  }
+  #reportModalPrintable {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  
+  /* Erzwingt das Drucken der Hintergrundfarben (Tailwind-Farben) */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+</style>
+
+
+// ============================================================
+// DATEI: src/components/AdminPanel.vue
+// ============================================================
+
+<script setup>
+import { reactive, watch, ref } from 'vue';
+import { useAblaufState } from '../composables/useAblaufState';
+
+const savedState = localStorage.getItem('praxis_admin_panels');
+const defaultPanels = {
+  auswertung: false,
+  dienstplanung: false,
+  arbeitsablaeufe: false,
+  praxisfuhrung: false
+};
+const parsedState = savedState ? JSON.parse(savedState) : {};
+
+if (parsedState.vorlagen !== undefined) { parsedState.arbeitsablaeufe = parsedState.vorlagen; delete parsedState.vorlagen; }
+delete parsedState.raeume;
+
+const openPanels = reactive({ ...defaultPanels, ...parsedState });
+
+watch(openPanels, (newVal) => {
+  localStorage.setItem('praxis_admin_panels', JSON.stringify(newVal));
+}, { deep: true });
+
+const {
+  state, realMfas, adminSelectedFunction, rotationProjections, isAllowedRoleConflict,
+  toggleAllowedRole, toggleWeeklyPresence, toggleEarlyFeierabend, saveState, rotateFunctions,
+  newEmp, newPhase, newStandardTasks, editingTaskKey, editingTaskValue, exportCodeModal, generateSchedulesCode, copyExportCode,
+  addEmployee, updateEmployee, deleteEmployee, addPhase, deletePhase, addStandardTask,
+  deleteStandardTask, startInlineEdit, saveInlineTask, triggerRenameRole, deleteRole,
+  triggerResetProgress, openReport, newRoleName, addNewRole, roomsConfig, newRoom, addRoom, deleteRoom
+} = useAblaufState();
+
+const editingCredentialsId = ref(null);
+const toggleCredentialsEdit = (id) => {
+  if (editingCredentialsId.value === id) editingCredentialsId.value = null; 
+  else { editingCredentialsId.value = id; if (!state.employeeData[id].tempId) state.employeeData[id].tempId = id; }
+};
+</script>
+
+<template>
+  <div class="space-y-4 relative">
+   
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.auswertung = !openPanels.auswertung" class="w-full px-5 py-4 cursor-pointer font-black text-blue-800 uppercase tracking-wider text-xs bg-blue-50 hover:bg-blue-100/70 transition flex justify-between items-center text-left">
+        <div class="flex items-center gap-2"><span>📊</span> Auswertung</div>
+        <span class="text-blue-700 text-sm font-normal">{{ openPanels.auswertung ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.auswertung" class="p-5 border-t border-blue-200 bg-white">
+        <button type="button" @click.prevent="openReport" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition">
+          🖨️ QM-Dashboard & PDF-Export öffnen
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-amber-400 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.dienstplanung = !openPanels.dienstplanung" class="w-full px-5 py-4 cursor-pointer font-black text-amber-900 uppercase tracking-wider text-xs flex justify-between items-center bg-amber-100/60 hover:bg-amber-100 transition text-left">
+        <div class="flex items-center gap-2"><span>📅</span> Dienstplanung</div>
+        <span class="text-amber-800 text-sm font-normal">{{ openPanels.dienstplanung ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.dienstplanung" class="p-5 border-t border-amber-200 bg-white space-y-6">
+        
+        <div>
+          <div class="flex justify-between items-center mb-3">
+            <p class="text-[11px] text-grau-500">Dienstrollen der anwesenden MFAs für den Monat zuweisen.</p>
+            <button type="button" @click.prevent="rotateFunctions" class="text-xs font-bold text-grau-700 bg-gold-100 hover:bg-gold-200 px-2.5 py-1.5 rounded-lg border border-gold-200 transition shrink-0">🔄 Dienstrollen rotieren</button>
+          </div>
+         
+          <div class="space-y-2.5">
+            <div v-for="(mfa, role) in state.functionAssignments" :key="role"
+                 :class="isAllowedRoleConflict(mfa, role) ? 'border-red-300 bg-red-50' : 'border-grau-200 bg-grau-50'"
+                 class="flex items-center justify-between p-3 rounded-xl border">
+              <span class="text-xs font-bold">{{ role }}</span>
+              <select v-model="state.functionAssignments[role]" @change="saveState" class="text-xs bg-white border rounded-lg p-1.5 font-bold outline-none" :class="isAllowedRoleConflict(mfa, role) ? 'text-red-700 border-red-300' : ''">
+                <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
+                <option value="Frei">Frei</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <h3 class="text-xs font-black text-grau-700 uppercase tracking-wider mb-3">🔮 Rotations-Vorschau (3 Monate)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+             <div v-for="projection in rotationProjections" :key="projection.month" class="bg-grau-50/50 rounded-2xl border border-grau-200 p-4 shadow-3xs">
+                <h4 class="text-xs font-black text-grau-500 uppercase tracking-widest border-b border-grau-200 pb-2 mb-3 text-center bg-white py-1.5 rounded-lg shadow-sm">
+                  {{ projection.month }}
+                </h4>
+                <div class="space-y-2">
+                  <div v-for="(mfa, role) in projection.assignments" :key="role" class="flex justify-between items-center text-xs">
+                    <span class="text-grau-600 font-semibold truncate pr-2">{{ role }}</span>
+                    <span :class="isAllowedRoleConflict(mfa, role) ? 'bg-red-100 text-red-700 border-red-300 ring-1 ring-red-400 font-black animate-pulse' : 'bg-white text-grau-700 border-grau-200 font-bold'" class="px-2 py-1 rounded-lg border shadow-3xs shrink-0 text-center min-w-[36px]">
+                      {{ mfa }}
+                    </span>
+                  </div>
+                </div>
+             </div>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <h2 class="text-xs font-black text-grau-700 uppercase tracking-wider">⚙️ Dienstrollen-Sperren (Ausschlüsse)</h2>
+          <div class="space-y-2 mt-3">
+            <div v-for="mfa in realMfas" :key="mfa" class="p-3 border rounded-xl bg-grau-50/30 text-xs flex flex-wrap gap-2 items-center">
+              <span class="font-black w-10">{{ mfa }}:</span>
+              <label v-for="role in Object.keys(state.functionAssignments)" :key="role" class="flex items-center gap-1 bg-white p-1 border rounded cursor-pointer">
+                <input type="checkbox" :checked="state.allowedRoles[mfa]?.[role] !== false" @change="toggleAllowedRole(mfa, role)">
+                <span>{{ role }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <h2 class="text-xs font-black text-grau-700 uppercase tracking-wider">📅 Wochen-Präsenz (🏖️ = freier Tag)</h2>
+          <div class="space-y-3 mt-3">
+            <div v-for="mfa in realMfas" :key="mfa" class="p-3 border rounded-xl bg-grau-50/30 text-xs flex flex-wrap gap-2 items-center">
+              <span class="font-black w-10">{{ mfa }}:</span>
+              <button type="button" v-for="day in ['Mo','Di','Mi','Do','Fr']" :key="day"
+                      @click.prevent="toggleWeeklyPresence(mfa, day)"
+                      :class="state.weeklyAttendance[mfa]?.[day] !== false ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-gold-100 text-gold-900 border-gold-300'"
+                      class="px-2 py-1 border rounded font-bold transition">
+                {{ day }} {{ state.weeklyAttendance[mfa]?.[day] !== false ? '🟢' : '🏖️' }}
+              </button>
+              
+              <button type="button" @click.prevent="toggleEarlyFeierabend(mfa)"
+                      :class="state.earlyFeierabend?.[mfa] ? 'bg-red-600 text-white border-red-700 shadow-sm animate-pulse' : 'bg-white text-grau-600 border-grau-300 hover:bg-grau-100'"
+                      class="px-2.5 py-1 border rounded font-bold transition ml-auto text-[11px] flex items-center gap-1">
+                <span>⏱️</span>
+                <span>{{ state.earlyFeierabend?.[mfa] ? 'Dauerhaft bis 12 Uhr (Aktiv)' : 'Dauerhaft nur bis 12 Uhr' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-emerald-400 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.arbeitsablaeufe = !openPanels.arbeitsablaeufe" class="w-full px-5 py-4 cursor-pointer font-black text-emerald-900 uppercase tracking-wider text-xs bg-emerald-50 hover:bg-emerald-100/70 transition flex justify-between items-center text-left">
+        <div class="flex items-center gap-2"><span>🛠️</span> Arbeitsabläufe</div>
+        <span class="text-emerald-700 text-sm font-normal">{{ openPanels.arbeitsablaeufe ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.arbeitsablaeufe" class="p-5 border-t border-emerald-200 bg-white space-y-4">
+       
+        <div class="p-4 bg-emerald-50/50 border border-emerald-200 rounded-xl">
+          <span class="text-[10px] font-black text-emerald-800 uppercase block mb-2">➕ Neue Dienstrolle erstellen</span>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" v-model="newRoleName" @keydown.enter.prevent="addNewRole" placeholder="Name der neuen Rolle (z.B. Impfzimmer)" class="flex-grow text-xs px-3 py-2 border border-emerald-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+            <button type="button" @click.prevent="addNewRole" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 px-4 rounded-xl shadow shrink-0 transition">Erstellen</button>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <label class="block text-[10px] font-bold text-emerald-800 uppercase mb-1.5">Dienstrolle auswählen & bearbeiten:</label>
+          <select v-model="adminSelectedFunction" class="w-full text-xs font-bold bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 outline-none">
+            <option v-for="role in Object.keys(state.customizableSchedules)" :key="role" :value="role">{{ role }}</option>
+          </select>
+        </div>
+
+        <div v-if="adminSelectedFunction !== 'Springer' && adminSelectedFunction !== 'Sonderzeit MC (13-14 Uhr)' && adminSelectedFunction !== 'Donnerstag Büro (12-13 Uhr)'" class="flex gap-2">
+          <button type="button" @click.prevent="triggerRenameRole" class="flex-1 bg-white hover:bg-emerald-50 text-emerald-800 py-2 px-3 rounded-xl border text-xs font-bold transition">Umbenennen</button>
+          <button type="button" @click.prevent="deleteRole" class="flex-1 bg-red-50 hover:bg-red-100 text-red-600 py-2 px-3 rounded-xl border text-xs font-bold transition">Löschen</button>
+        </div>
+        <div v-else class="p-3 bg-amber-100/60 rounded-xl text-[10px] text-amber-900 font-bold">
+          🔒 Diese Vorlage ist eine fest verknüpfte Systemrolle. Du kannst die Aufgaben darin unten bearbeiten!
+        </div>
+
+        <div class="pt-4 border-t border-emerald-200 space-y-3">
+          <h3 class="text-xs font-bold text-emerald-950">⏱️ Phasen bearbeiten</h3>
+          <div v-for="(phase, bIdx) in state.customizableSchedules[adminSelectedFunction]" :key="bIdx" class="border border-emerald-200 rounded-xl p-2 bg-white shadow-3xs relative">
+            <div class="flex justify-between items-center bg-emerald-50/60 px-2 py-1 rounded mb-2 flex-wrap gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <input type="text" v-model="phase.time" @change="saveState" class="text-[10px] font-mono font-bold w-24 p-0.5 border rounded">
+                <select v-model="phase.room" @change="saveState" class="text-[10px] font-bold p-0.5 border rounded">
+                  <option v-for="(cfg, name) in roomsConfig" :key="name" :value="name">{{ cfg.emoji }} {{ name }}</option>
+                </select>
+              </div>
+              <button type="button" @click.prevent="deletePhase(bIdx)" class="text-red-500 hover:bg-red-50 p-1 rounded transition">✕</button>
+            </div>
+            
+            <div class="space-y-1 pl-1">
+              <div v-for="(task, tIdx) in phase.tasks" :key="tIdx" class="flex items-center justify-between gap-2 text-[11px] group">
+                <span v-if="editingTaskKey !== `${bIdx}_${tIdx}`" class="font-medium text-grau-700 break-words flex-grow">{{ task }}</span>
+                <input v-else type="text" v-model="editingTaskValue" @keydown.enter.prevent="saveInlineTask(bIdx, tIdx)" class="flex-grow p-0.5 text-xs border rounded">
+               
+                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
+                  <button type="button" v-if="editingTaskKey !== `${bIdx}_${tIdx}`" @click.prevent="startInlineEdit(bIdx, tIdx, task)" class="text-emerald-600 hover:underline">✏️</button>
+                  <button type="button" v-else @click.prevent="saveInlineTask(bIdx, tIdx)" class="text-emerald-600 font-bold">✓</button>
+                  <button type="button" @click.prevent="deleteStandardTask(bIdx, tIdx)" class="text-red-500">✕</button>
+                </div>
+              </div>
+            </div>
+            <div class="mt-2 pt-2 border-t border-dashed flex gap-1">
+              <input type="text" v-model="newStandardTasks[bIdx]" @keydown.enter.prevent="addStandardTask(bIdx)" placeholder="Neue Standardaufgabe..." class="flex-grow text-[10px] p-1 border rounded">
+              <button type="button" @click.prevent="addStandardTask(bIdx)" class="bg-emerald-600 hover:bg-emerald-700 transition text-white text-[10px] font-bold px-2 py-1 rounded shrink-0">Add</button>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 bg-emerald-50 border border-dashed border-emerald-300 rounded-xl">
+            <span class="text-[10px] font-black text-emerald-800 uppercase block mb-1">⏱️ Neue Phase anhängen</span>
+            <div class="flex flex-col sm:flex-row gap-1 mb-1">
+              <input type="text" v-model="newPhase.time" @keydown.enter.prevent="addPhase" placeholder="Zeit (z.B. 13:00 - 13:30)" class="w-full sm:w-1/2 p-1 text-[10px] border rounded">
+              <select v-model="newPhase.room" class="w-full sm:w-1/2 p-1 text-[10px] border rounded">
+                <option v-for="(cfg, name) in roomsConfig" :key="name" :value="name">{{ cfg.emoji }} {{ name }}</option>
+              </select>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-1">
+              <input type="text" v-model="newPhase.firstTask" @keydown.enter.prevent="addPhase" placeholder="Erste Aufgabe..." class="flex-grow p-1 text-[10px] border rounded">
+              <button type="button" @click.prevent="addPhase" class="w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 transition text-white text-[10px] font-bold px-3 py-1 rounded shrink-0">Anhängen</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-5 mt-2 border-t border-emerald-200">
+          <button type="button" @click.prevent="generateSchedulesCode" class="w-full bg-emerald-800 hover:bg-emerald-900 text-emerald-100 text-xs font-black tracking-wider py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+            <span class="text-base">💾</span> Als neuen Standard-Code sichern
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border-2 border-red-300 overflow-hidden">
+      <button type="button" @click.prevent="openPanels.praxisfuhrung = !openPanels.praxisfuhrung" class="w-full px-5 py-4 cursor-pointer font-black text-red-800 uppercase tracking-wider text-xs bg-red-50 hover:bg-red-100/70 transition flex justify-between items-center text-left">
+        <div class="flex items-center gap-2"><span>🏛️</span> Praxisführung</div>
+        <span class="text-red-700 text-sm font-normal">{{ openPanels.praxisfuhrung ? '▲' : '▼' }}</span>
+      </button>
+      <div v-show="openPanels.praxisfuhrung" class="p-5 border-t border-red-200 space-y-6 bg-white">
+        
+        <div>
+          <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Name der Praxis:</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" v-model="state.practiceName" @keydown.enter.prevent="saveState" class="flex-grow text-xs px-3 py-2 rounded-xl border border-grau-300 outline-none">
+            <button type="button" @click.prevent="saveState" class="w-full sm:w-auto bg-grau-700 hover:bg-grau-850 text-gold-300 text-xs font-bold py-2 px-4 rounded-xl shadow shrink-0 transition">Speichern</button>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <h2 class="text-xs font-black text-red-800 uppercase tracking-wider">🧑‍⚕️ Mitarbeiter verwalten</h2>
+          <div class="space-y-3 mt-3">
+            <div v-for="(emp, id) in state.employeeData" :key="id" class="flex flex-col gap-2 p-3 border border-red-200 rounded-xl bg-white shadow-3xs">
+              <div class="flex flex-col sm:flex-row flex-wrap gap-2 items-center w-full">
+                <span class="w-full sm:w-12 text-xs font-black text-red-900 bg-red-100 text-center rounded-lg py-1.5">{{ id }}</span>
+                <input type="text" v-model="state.employeeData[id].firstName" class="flex-grow w-full sm:w-auto min-w-[80px] text-xs px-2 py-1.5 border border-grau-300 rounded outline-none" placeholder="Vorname">
+                <input type="text" v-model="state.employeeData[id].lastName" class="flex-grow w-full sm:w-auto min-w-[80px] text-xs px-2 py-1.5 border border-grau-300 rounded outline-none" placeholder="Nachname">
+                <select v-model="state.employeeData[id].role" class="text-xs px-2 py-1.5 border border-grau-300 rounded font-semibold">
+                  <option value="mfa">MFA</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <div class="flex gap-1 w-full sm:w-auto mt-1 sm:mt-0">
+                  <button type="button" @click.prevent="toggleCredentialsEdit(id)" :class="editingCredentialsId === id ? 'bg-red-300 text-red-950' : 'bg-red-100 hover:bg-red-200 text-red-800'" class="flex-1 sm:flex-none p-1.5 font-bold text-[10px] rounded-lg transition">🔑 Zugang</button>
+                  <button type="button" @click.prevent="updateEmployee(id); editingCredentialsId = null" class="flex-1 sm:flex-none p-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px] rounded-lg transition">Sichern</button>
+                  <button type="button" @click.prevent="deleteEmployee(id)" class="flex-1 sm:flex-none p-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[10px] rounded-lg transition">Löschen</button>
+                </div>
+              </div>
+
+              <div v-if="editingCredentialsId === id" class="flex flex-col sm:flex-row flex-wrap gap-3 items-center bg-red-50 p-3 rounded-lg border border-red-200 mt-1 animate-fade-in">
+                 <div class="flex flex-col w-full sm:w-auto">
+                   <label class="text-[9px] font-black text-red-800 uppercase mb-0.5">Kürzel (Login-Name):</label>
+                   <input type="text" v-model="state.employeeData[id].tempId" :placeholder="id" class="w-full sm:w-32 text-xs font-black uppercase px-2 py-1.5 border border-red-300 rounded outline-none focus:ring-2 focus:ring-red-400 bg-white">
+                 </div>
+                 <div class="flex flex-col w-full sm:w-auto">
+                   <label class="text-[9px] font-black text-red-800 uppercase mb-0.5">Neues Passwort:</label>
+                   <input type="password" v-model="state.employeeData[id].password" placeholder="••••••••" class="w-full sm:w-40 text-xs font-bold px-2 py-1.5 border border-red-300 bg-white rounded outline-none focus:ring-2 focus:ring-red-400">
+                 </div>
+                 <div class="text-[10px] text-red-700 font-bold italic w-full sm:w-auto sm:ml-auto pt-2 sm:pt-0 text-center sm:text-right">
+                   ⚠️ Änderungen mit "Sichern" bestätigen.
+                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 p-4 bg-red-50/50 rounded-xl border border-red-200">
+            <span class="text-[10px] font-black text-red-800 uppercase tracking-wider block mb-3">➕ Neue Mitarbeiterin anlegen:</span>
+            <div class="flex flex-row flex-wrap gap-2">
+              <input type="text" v-model="newEmp.id" placeholder="Kürzel" maxlength="3" @keydown.enter.prevent="addEmployee" class="min-w-[70px] w-full sm:w-16 text-xs font-black text-center uppercase p-2 border border-red-300 rounded outline-none focus:border-red-400 bg-white">
+              <input type="text" v-model="newEmp.firstName" placeholder="Vorname" @keydown.enter.prevent="addEmployee" class="flex-grow w-full sm:w-auto min-w-[100px] p-2 text-xs border border-grau-300 rounded outline-none focus:border-red-400 bg-white">
+              <input type="text" v-model="newEmp.lastName" placeholder="Nachname" @keydown.enter.prevent="addEmployee" class="flex-grow w-full sm:w-auto min-w-[100px] p-2 text-xs border border-grau-300 rounded outline-none focus:border-red-400 bg-white">
+              <input type="password" v-model="newEmp.password" placeholder="Passwort" @keydown.enter.prevent="addEmployee" class="min-w-[100px] w-full sm:w-28 p-2 text-xs font-bold border border-red-400 bg-white rounded outline-none focus:border-red-500">
+              <select v-model="newEmp.role" class="p-2 text-xs border border-grau-300 rounded font-semibold w-full sm:w-auto outline-none min-w-[80px] bg-white">
+                <option value="mfa">MFA</option>
+                <option value="admin">Admin</option>
+              </select>
+              <button type="button" @click.prevent="addEmployee" class="p-2 bg-red-600 hover:bg-red-700 transition text-white rounded font-bold text-xs w-full sm:w-auto shadow-sm min-w-[80px]">Anlegen</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <h2 class="text-xs font-black text-red-800 uppercase tracking-wider mb-3">🏢 Räume & Icons verwalten</h2>
+          <div class="space-y-2">
+            <div v-for="(cfg, name) in roomsConfig" :key="name" class="flex justify-between items-center p-2 border border-grau-200 rounded-lg bg-grau-50 shadow-3xs">
+              <div class="flex items-center gap-3"><span class="text-xl">{{ cfg.emoji }}</span><span class="text-xs font-bold text-grau-800">{{ name }}</span></div>
+              <button type="button" @click.prevent="deleteRoom(name)" class="text-red-500 hover:bg-red-100 p-1.5 rounded-lg text-xs font-bold transition">Löschen</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-5 border-t border-grau-100">
+          <button type="button" @click.prevent="triggerResetProgress" class="w-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 rounded-xl transition">♻️ Tagesfortschritt praxisweit zurücksetzen</button>
+        </div>
+
+      </div>
+    </div>
+   
+  </div>
+
+  <div v-if="exportCodeModal.show" class="fixed inset-0 bg-[#18181b]/90 z-50 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+    <div class="bg-white rounded-3xl p-6 max-w-3xl w-full shadow-2xl border border-emerald-200 flex flex-col gap-4">
+      <div class="flex justify-between items-start">
+         <div>
+            <h3 class="text-xl font-black text-emerald-900 mb-1">💾 Als neuen Standard speichern</h3>
+            <p class="text-xs font-semibold text-grau-500 leading-snug">
+               Da der Browser keine Systemdateien auf dem Server überschreiben darf, klicke unten auf <strong class="text-emerald-700">Code kopieren</strong> und ersetze den kompletten Inhalt der Datei <code class="bg-grau-100 px-1 py-0.5 rounded border border-grau-300 font-bold text-grau-800">src/rollenDefaults.js</code> damit.
+            </p>
+         </div>
+         <button @click="exportCodeModal.show = false" class="text-grau-400 hover:bg-red-50 hover:text-red-600 w-8 h-8 flex items-center justify-center rounded-lg transition shrink-0">
+           <span class="text-2xl mt-[-2px]">×</span>
+         </button>
+      </div>
+      <textarea readonly :value="exportCodeModal.code" class="w-full h-80 text-[11px] font-mono p-4 bg-[#1e1e24] text-emerald-400 rounded-xl shadow-inner outline-none overflow-auto border-2 border-transparent focus:border-emerald-500 transition selection:bg-emerald-900"></textarea>
+      <div class="flex flex-col sm:flex-row gap-3 mt-2">
+         <button @click="copyExportCode" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black tracking-wider py-3 rounded-xl shadow transition text-sm">
+           📋 Code kopieren
+         </button>
+         <button @click="exportCodeModal.show = false" class="sm:w-1/3 bg-grau-100 hover:bg-grau-200 text-grau-700 font-bold py-3 rounded-xl border border-grau-300 transition text-sm">
+           Abbrechen
+         </button>
+      </div>
+    </div>
+  </div>
+
+</template>
+
+
+// ============================================================
+// DATEI: src/components/ConfirmModal.vue
+// ============================================================
+
+
+
+
+// ============================================================
+// DATEI: src/components/HeaderSection.vue
+// ============================================================
+
+<script setup>
+import { useAblaufState } from '../composables/useAblaufState';
+
+const {
+  state,
+  activeMfa,
+  currentDay,
+  formattedRealTime,
+  isTestMode,
+  simulatedDay,
+  simulatedTime,
+  syncStatusText,
+  syncStatusDotClass,
+  sortedEmployeeList,
+  isAdminActive,
+  setActiveMfa,
+  isEmployeeFreeToday,
+  getEmployeeSubRole,
+  getEmployeeFullName,
+  getEmployeeButtonClass,
+  logout
+} = useAblaufState();
+</script>
+
+<template>
+  <header class="bg-gradient-to-r from-grau-800 via-grau-700 to-grau-900 text-white shadow-lg shrink-0 border-b-2 border-gold-300 no-print">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col xl:flex-row justify-between items-center gap-4 xl:gap-8">
+     
+      <!-- Praxis Logo & Praxisname -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="bg-white/10 p-2.5 rounded-xl border border-gold-300/30">
+          <svg class="w-8 h-8 text-gold-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+        </div>
+        <div class="flex flex-col items-center">
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight leading-tight">Ablauf-Assistent</h1>
+          <span class="text-gold-300 text-xs sm:text-sm font-medium">{{ state.practiceName }}</span>
+        </div>
+      </div>
+
+      <!-- MFA Ansicht: Nur Abmelden & Name zeigen -->
+      <div v-if="!isAdminActive" class="flex-grow w-full xl:w-auto flex justify-center order-3 xl:order-none pt-3 border-t border-grau-600/50 xl:border-none xl:pt-0">
+        <div class="bg-grau-800/80 border border-grau-600 px-5 py-2.5 rounded-xl flex items-center gap-4 shadow-inner">
+          <div class="flex flex-col">
+            <span class="text-[10px] text-gold-300 font-bold uppercase tracking-widest leading-none">Angemeldet als:</span>
+            <span class="font-black text-white text-base">{{ getEmployeeFullName(activeMfa) }}</span>
+          </div>
+          <div class="w-px h-8 bg-grau-600/50"></div>
+          <button type="button" @click.prevent="logout" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-300 font-bold px-4 py-1.5 rounded-lg text-xs transition duration-200 flex items-center gap-2">
+            <span>🚪</span> Abmelden
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin Ansicht: Die bekannte MFA Selector Leiste -->
+      <div v-else class="flex-grow w-full xl:w-auto flex justify-center order-3 xl:order-none pt-3 border-t border-grau-600/50 xl:border-none xl:pt-0">
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1.5 sm:gap-2 w-full max-w-3xl">
+          <button type="button" v-for="mfa in sortedEmployeeList" :key="mfa"
+                  @click.prevent="setActiveMfa(mfa)"
+                  :class="getEmployeeButtonClass(mfa)"
+                  class="p-2 rounded-xl border font-bold flex flex-col items-center justify-center transition duration-200 cursor-pointer select-none">
+            <span class="text-sm sm:text-base flex gap-1">
+              {{ mfa }}
+              <span v-if="isEmployeeFreeToday(mfa)" class="text-[10px]" title="Freier Tag / Urlaub">🏖️</span>
+            </span>
+            <span class="text-[9px] truncate w-full text-center opacity-90">
+              {{ getEmployeeSubRole(mfa) }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Echtzeit-Praxiszeit & Admin Logout -->
+      <div class="flex flex-wrap items-center gap-3 w-full xl:w-auto justify-center xl:justify-end shrink-0 order-2 xl:order-none">
+        
+        <button v-if="isAdminActive" type="button" @click.prevent="logout" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-300 font-bold px-3 h-[64px] rounded-xl text-xs transition duration-200 flex flex-col justify-center items-center gap-1">
+          <span class="text-lg leading-none">🚪</span>
+          <span>Logout</span>
+        </button>
+
+        <div class="bg-grau-950/60 px-4 rounded-xl text-center border border-white/10 min-w-[150px] h-[64px] flex flex-col justify-center items-center">
+          <div class="text-[10px] text-grau-400 font-bold uppercase tracking-wider leading-none mb-1.5">Praxis-Zeit ({{ currentDay }})</div>
+          <div class="text-base font-mono font-black text-gold-300 leading-none flex flex-col items-center">
+            <span>{{ isTestMode ? simulatedTime : formattedRealTime }} Uhr</span>
+            <span :class="isTestMode ? 'opacity-100' : 'opacity-0 pointer-events-none'" class="text-[9px] text-gold-400 block leading-none mt-1 transition-opacity duration-200">SIMULATION</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Admin-Sub-Header für die Schichtsimulation -->
+    <div v-if="isAdminActive" class="bg-grau-950 border-t border-grau-700/50 text-grau-300 shadow-md">
+      <div class="max-w-[1600px] mx-auto px-4 py-2 sm:px-6 lg:px-8 flex flex-row justify-between items-center text-xs w-full min-h-[40px] gap-2">
+        <div class="flex items-center gap-3 sm:gap-6 flex-wrap">
+          <div class="flex items-center gap-1.5 cursor-help" title="Standard-Vorlagen bearbeiten.">
+            <span class="text-sm">🔑</span>
+            <span class="font-bold text-gold-300 uppercase tracking-wider">Admin-Leitstand</span>
+          </div>
+          <span class="text-grau-600">|</span>
+          <div class="flex items-center gap-1.5">
+            <span :class="syncStatusDotClass" class="w-2 h-2 rounded-full"></span>
+            <span class="font-bold text-grau-200">{{ syncStatusText }}</span>
+          </div>
+        </div>
+
+        <!-- Simulations-Steuerung (Layout Shift behoben durch opacity statt v-if) -->
+        <div class="relative flex items-center h-8 shrink-0 select-none">
+          <div :class="isTestMode ? 'opacity-100' : 'opacity-0 pointer-events-none'" 
+               class="flex items-center gap-1 bg-grau-900 border border-grau-700 p-1.5 rounded-xl shadow-lg mr-2 transition-opacity duration-200">
+            <select v-model="simulatedDay" class="bg-grau-800 text-white px-1.5 py-1 rounded text-[10px] border border-grau-600 font-semibold outline-none">
+              <option value="Mo">Mo</option>
+              <option value="Di">Di</option>
+              <option value="Mi">Mi</option>
+              <option value="Do">Do</option>
+              <option value="Fr">Fr</option>
+            </select>
+            <input type="time" v-model="simulatedTime" class="bg-grau-800 text-white px-1.5 py-1 rounded text-[10px] border border-grau-600 font-mono outline-none">
+          </div>
+          <span class="font-bold text-gold-300 whitespace-nowrap">🕒 Sim:</span>
+          <input type="checkbox" v-model="isTestMode" class="rounded text-gold-600 focus:ring-gold-500 w-4 h-4 cursor-pointer ml-1.5">
+        </div>
+
+      </div>
+    </div>
+  </header>
+</template>
+
+
+// ============================================================
+// DATEI: src/components/LoginScreen.vue
+// ============================================================
+
+<script setup>
+import { ref } from 'vue';
+import { useAblaufState } from '../composables/useAblaufState';
+
+const { state, login } = useAblaufState();
+
+// Keine Vorauswahl mehr, Startwert ist leer
+const selectedUser = ref("");
+const password = ref("");
+const errorMessage = ref("");
+
+const handleLogin = () => {
+  // Eingabe bereinigen und in Großbuchstaben umwandeln (z.B. "mc" -> "MC")
+  const upperId = selectedUser.value.trim().toUpperCase();
+  
+  if (login(upperId, password.value)) {
+    errorMessage.value = "";
+  } else {
+    // Generische Fehlermeldung, damit niemand erraten kann, ob nur das Passwort oder das Kürzel falsch war
+    errorMessage.value = "Kürzel oder Passwort falsch!";
+    password.value = "";
+  }
+};
+</script>
+
+<template>
+  <div class="min-h-screen bg-grau-900 flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-grau-200 overflow-hidden">
+      
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-grau-800 to-grau-900 p-8 text-center border-b-4 border-gold-400">
+        <div class="bg-white/10 p-3 rounded-2xl inline-block mb-3 border border-gold-300/30">
+          <svg class="w-10 h-10 text-gold-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8V7z"></path>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-black text-white tracking-tight">System-Login</h2>
+        <p class="text-gold-300 font-medium mt-1">{{ state.practiceName }}</p>
+      </div>
+
+      <!-- Form -->
+      <div class="p-8">
+        <form @submit.prevent="handleLogin" class="space-y-5">
+          
+          <div>
+            <label class="block text-xs font-black text-grau-500 uppercase tracking-wider mb-2">Benutzer-Kürzel</label>
+            <!-- autofocus: Setzt den Cursor direkt in dieses Feld -->
+            <!-- uppercase: Wandelt die Eingabe optisch direkt in Großbuchstaben um -->
+            <input type="text" v-model="selectedUser" autofocus placeholder="z.B. MC oder DRA" class="w-full p-3 bg-grau-50 border border-grau-300 rounded-xl font-bold text-grau-800 outline-none focus:ring-2 focus:ring-gold-400 transition uppercase" required>
+          </div>
+
+          <div>
+            <label class="block text-xs font-black text-grau-500 uppercase tracking-wider mb-2">Passwort</label>
+            <input type="password" v-model="password" placeholder="••••••••" class="w-full p-3 bg-grau-50 border border-grau-300 rounded-xl font-bold text-grau-800 outline-none focus:ring-2 focus:ring-gold-400 transition" required>
+          </div>
+
+          <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 text-red-600 text-xs font-bold rounded-xl text-center">
+            ❌ {{ errorMessage }}
+          </div>
+
+          <button type="submit" class="w-full bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-grau-900 font-black text-sm py-3.5 rounded-xl shadow-lg transform transition hover:-translate-y-0.5">
+            Anmelden
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</template>
+
+
+// ============================================================
+// DATEI: src/components/NoteModal.vue
+// ============================================================
+
+
+
+
+// ============================================================
+// DATEI: src/components/RenameRoleModal.vue
+// ============================================================
+
+
+
+
+// ============================================================
+// DATEI: src/components/ReportModal.vue
+// ============================================================
+
+
+
+
+// ============================================================
+// DATEI: src/components/TaskChecklist.vue
+// ============================================================
+
+<script setup>
+import { useAblaufState } from '../composables/useAblaufState';
+
+const {
+  activeMfa,
+  activeView,
+  activeBlockIndex,
+  isAdminActive,
+  realMfas,
+  newCustomTask,
+  getEmployeeFullName,
+  getMfaActiveScheduleAndFunction,
+  getMfaCompletionStats,
+  getMfaRadarStatus,      // <-- Das fehlte für den Admin-Bereich!
+  getTaskCheckedState,
+  getTaskTextClass,
+  getTaskNote,
+  getTaskTimestamp,
+  getTaskDelay,
+  isEmployeeFreeToday,
+  getActiveBlock,
+  getPhaseBadgeClass,
+  getPhaseBadgeText,
+  getActivePhaseTimer,
+  navigateBlock,
+  getRoomBadgeStyle,
+  getRoomEmoji,
+  getTaskContainerClass,
+  toggleTaskChecked,
+  openNoteEditor,
+  addCustomTask,
+  rotationProjections,
+  failModal,          
+  triggerFailTask,    
+  saveFailTask        
+} = useAblaufState();
+</script>
+
+<template>
+  <div class="flex flex-col gap-6 w-full animate-fade-in">
+
+    <div v-if="isAdminActive" class="flex flex-col gap-6 w-full">
+      
+      <div class="bg-white rounded-3xl shadow-sm border border-grau-200 p-6 w-full">
+         <div class="flex items-center justify-between pb-2 border-b border-grau-800">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">👨‍💻</span>
+              <h2 class="text-sm font-black text-gold-500 uppercase tracking-widest">Admin Dashboard</h2>
+            </div>
+         </div>
+
+         <div class="p-5 mt-6 rounded-2xl bg-gold-50/50 border border-gold-200">
+            <h3 class="text-xs font-black text-grau-800 uppercase tracking-wider mb-3 flex items-center gap-2">
+              <span class="text-base">⚡</span> Aufgabe an Teammitglied funken
+            </h3>
+            <form @submit.prevent="addCustomTask" class="flex flex-col sm:flex-row gap-3 items-end">
+               <div class="w-full sm:w-48">
+                 <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Mitarbeiterin:</label>
+                 <select v-model="newCustomTask.recipient" class="text-xs bg-white border rounded-xl p-2.5 outline-none w-full font-bold">
+                    <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
+                 </select>
+               </div>
+               <div class="w-full sm:w-48">
+                 <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Zeitfenster:</label>
+                 <select v-model="newCustomTask.time" class="text-xs bg-white border rounded-xl p-2.5 outline-none w-full font-semibold">
+                    <option v-for="phase in getMfaActiveScheduleAndFunction(newCustomTask.recipient)?.schedule || []" :key="phase?.time || Math.random()" :value="phase?.time">{{ phase?.time || 'Unbekannt' }}</option>
+                 </select>
+               </div>
+               <div class="flex-grow w-full">
+                 <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Aufgabe:</label>
+                 <input type="text" v-model="newCustomTask.task" placeholder="Z.B. Bitte kurz Behandlungszimmer 3 unterstützen..." required class="w-full text-xs p-2.5 rounded-xl border outline-none bg-white focus:ring-2 focus:ring-gold-400 transition" />
+               </div>
+               <button type="submit" class="w-full sm:w-auto bg-grau-700 hover:bg-grau-850 text-gold-300 text-xs font-bold py-2.5 px-6 rounded-xl shadow h-[44px] shrink-0 transition">Senden</button>
+            </form>
+         </div>
+      </div>
+
+      <div class="w-full bg-white rounded-3xl shadow-sm border border-grau-200 p-6 flex flex-col gap-5">
+        <div class="flex items-center justify-between pb-2 border-b border-grau-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📍</span>
+            <h2 class="text-sm font-black uppercase tracking-widest text-gold-500">
+              Live-Team-Monitor <span class="text-[10px] capitalize text-grau-500">(Praxisweit)</span>
+            </h2>
+          </div>
+        </div>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
+           <div v-for="mfa in realMfas" :key="mfa" class="flex flex-col bg-[#18181b] border border-[#27272a] rounded-[24px] overflow-hidden shadow-lg animate-fade-in">
+              <div class="p-4 flex justify-between items-center border-b border-[#3f3f46] bg-[#1f1f22]">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-grau-900 font-black flex items-center justify-center text-sm shadow-inner ring-2 ring-gold-300/30">{{ mfa }}</div>
+                  <div class="flex flex-col">
+                    <span class="text-[15px] font-black text-white leading-tight">{{ getEmployeeFullName(mfa) }}</span>
+                    <span class="text-[11px] font-medium text-gold-400/90">{{ getMfaActiveScheduleAndFunction(mfa)?.currentFunction || 'Unbekannt' }}</span>
+                  </div>
+                </div>
+                <div :class="getRoomBadgeStyle(getMfaRadarStatus(mfa)?.room)" class="px-3 py-1.5 rounded-xl text-[10px] font-bold shadow-sm border flex items-center gap-1.5 whitespace-nowrap">
+                  <span>{{ getRoomEmoji(getMfaRadarStatus(mfa)?.room) }}</span>
+                  <span>{{ getMfaRadarStatus(mfa)?.room || 'Pause' }}</span>
+                </div>
+              </div>
+
+              <div class="p-5 flex-grow flex flex-col justify-between">
+                <div class="space-y-4">
+                   <template v-if="getMfaRadarStatus(mfa)?.isFree">
+                     <div class="text-sm font-medium text-gray-400 italic py-2">Genießt den freien Tag! 🏖️</div>
+                   </template>
+                   <template v-else-if="getMfaRadarStatus(mfa)?.isFeierabend">
+                     <div class="text-sm font-medium text-gray-400 italic py-2">Schicht beendet 🎉</div>
+                   </template>
+                   <template v-else>
+                      <div v-if="getMfaRadarStatus(mfa)?.time" class="flex items-center justify-between bg-[#27272a] px-3.5 py-2 rounded-xl border" :class="getMfaRadarStatus(mfa)?.isDelayed ? 'border-red-500/50' : 'border-[#3f3f46]'">
+                        <span class="font-bold text-gold-400 flex items-center gap-1.5 text-xs">⏱️ Arbeitet an Zeitfenster:</span>
+                        <div class="flex items-center gap-2">
+                           <span v-if="getMfaRadarStatus(mfa)?.isDelayed" class="text-[10px] bg-red-600 text-white font-black px-2 py-0.5 rounded uppercase tracking-wider animate-pulse shadow-[0_0_8px_rgba(220,38,38,0.6)]">Überfällig</span>
+                           <span class="font-mono font-black text-white tracking-wide text-xs">{{ getMfaRadarStatus(mfa)?.time }}</span>
+                        </div>
+                      </div>
+
+                      <div class="space-y-2.5">
+                        <div v-for="(task, tIdx) in getMfaRadarStatus(mfa)?.tasks || []" :key="tIdx" class="flex items-start gap-3">
+                          <span class="text-xs mt-[1px] opacity-80 shrink-0">
+                            <span v-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'done'">✅</span>
+                            <span v-else-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'failed'">❌</span>
+                            <span v-else-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'skipped'">⏭️</span>
+                            <span v-else class="text-gray-500 text-[18px] leading-none block mt-[2px]">•</span>
+                          </span>
+                          <div class="flex-grow">
+                            <p class="text-[13px] font-medium leading-snug" :class="['done', 'skipped', 'failed'].includes(getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)) ? 'text-gray-500 line-through' : 'text-gray-200'">
+                              {{ task }}
+                              <span v-if="getTaskTimestamp(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)" class="text-[10px] font-mono text-emerald-400 font-bold ml-1.5">({{ getTaskTimestamp(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) }})</span>
+                            </p>
+                            <span v-if="getTaskNote(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)" class="text-[10px] text-amber-200/90 bg-amber-900/30 px-2 py-1 rounded-md border border-amber-500/30 inline-block mt-1.5">💬 {{ getTaskNote(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                   </template>
+                </div>
+                
+                <div class="mt-6 pt-4 border-t border-[#3f3f46]">
+                   <div class="flex justify-between items-center text-[10px] text-gray-400 font-bold mb-2">
+                      <span class="uppercase tracking-wider">Fortschritt</span>
+                      <span>{{ getMfaCompletionStats(mfa)?.done || 0 }}/{{ getMfaCompletionStats(mfa)?.total || 0 }} ({{ getMfaCompletionStats(mfa)?.percent || 0 }}%)</span>
+                   </div>
+                   <div class="w-full bg-[#18181b] h-1.5 rounded-full overflow-hidden shadow-inner border border-[#3f3f46]">
+                      <div class="bg-gradient-to-r from-gold-500 to-gold-400 h-full rounded-full transition-all duration-300" :style="{ width: (getMfaCompletionStats(mfa)?.percent || 0) + '%' }"></div>
+                   </div>
+                </div>
+              </div>
+           </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!isAdminActive" class="bg-white rounded-3xl shadow-sm border border-grau-200 p-6 w-full animate-fade-in">
+      
+      <div class="flex border-b border-grau-250 -mx-6 -mt-6 sm:-mx-8 sm:-mt-8 mb-6 bg-grau-100 rounded-t-3xl overflow-hidden relative z-10">
+        <button type="button" @click.prevent="activeView = 'phase'" :class="activeView === 'phase' ? 'font-black border-b-2 border-gold-400 bg-white text-grau-900' : 'font-bold border-b-2 border-transparent text-grau-500 hover:text-grau-800 bg-grau-50/50'" class="flex-1 pt-6 pb-4 sm:pt-7 sm:pb-5 text-[11px] sm:text-xs text-center transition focus:outline-none flex items-center justify-center gap-1.5 sm:gap-2">
+          📍 <span class="hidden sm:inline">Aktives </span>Zeitfenster
+        </button>
+        <button type="button" @click.prevent="activeView = 'master'" :class="activeView === 'master' ? 'font-black border-b-2 border-gold-400 bg-white text-grau-900' : 'font-bold border-b-2 border-transparent text-grau-500 hover:text-grau-800 bg-grau-50/50'" class="flex-1 pt-6 pb-4 sm:pt-7 sm:pb-5 text-[11px] sm:text-xs text-center transition focus:outline-none flex items-center justify-center gap-1.5 sm:gap-2">
+          📋 Tagesübersicht
+        </button>
+      </div>
+
+      <div v-if="activeView === 'phase'" class="animate-fade-in space-y-4">
+         <div v-if="isEmployeeFreeToday(activeMfa)" class="bg-gold-50/50 border border-gold-200 p-8 rounded-2xl text-center space-y-2">
+            <span class="text-5xl">🏖️</span>
+            <h4 class="text-lg font-black text-gold-900">Schönen freien Tag, {{ getEmployeeFullName(activeMfa) }}!</h4>
+         </div>
+         <div v-else class="space-y-4">
+            <div class="flex flex-col gap-5 pb-5 border-b border-grau-150">
+               <div class="flex flex-col gap-1 w-full">
+                 <p class="text-[10px] text-grau-500 font-black uppercase tracking-wider">Aktiver Dienstlauf</p>
+                 <h2 class="text-2xl sm:text-3xl font-black text-grau-900 leading-none">
+                   {{ getEmployeeFullName(activeMfa) }}
+                   <span class="text-base text-grau-400 font-bold ml-1">({{ getMfaActiveScheduleAndFunction(activeMfa)?.currentFunction || '' }})</span>
+                 </h2>
+               </div>
+               <div class="flex flex-wrap items-center gap-2">
+                 <span class="text-sm font-bold text-grau-700 bg-grau-100 px-3 py-1.5 rounded-xl border">{{ getActiveBlock(activeMfa)?.time || '00:00' }}</span>
+                 <span :class="getPhaseBadgeClass(activeMfa, activeBlockIndex)" class="text-sm font-bold px-3 py-1.5 rounded-xl border shadow-3xs">{{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}</span>
+                 
+                 <div v-if="getActivePhaseTimer(activeMfa, activeBlockIndex)"
+                      :class="getActivePhaseTimer(activeMfa, activeBlockIndex)?.isOvertime ? 'bg-red-50 text-red-600 border-red-200 animate-pulse' : 'bg-grau-50 text-grau-500 border-grau-200'"
+                      class="flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-xl border shadow-3xs transition-colors">
+                    <span>⏱️</span>
+                    <span class="font-mono">{{ getActivePhaseTimer(activeMfa, activeBlockIndex)?.text }}</span>
+                 </div>
+               </div>
+               
+               <div class="flex flex-col sm:flex-row gap-3 w-full justify-between items-center">
+                 <div class="flex items-center gap-4">
+                   <div class="flex items-center justify-between bg-grau-100 p-1 rounded-xl shrink-0 w-[180px] shadow-inner border">
+                     <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-grau-600 flex items-center justify-center shadow-xs border hover:border-grau-300">◀</button>
+                     <span class="text-xs font-bold text-grau-700 flex-grow text-center">Zeitfenster {{ activeBlockIndex+1 }}/{{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
+                     <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-grau-600 flex items-center justify-center shadow-xs border hover:border-grau-300">▶</button>
+                   </div>
+                 </div>
+                 <div :class="getRoomBadgeStyle(getActiveBlock(activeMfa)?.room)" class="flex items-center justify-center px-4 py-1.5 rounded-xl shadow-3xs border transition min-w-[140px]">
+                   <span class="text-sm font-bold">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }} {{ getActiveBlock(activeMfa)?.room || 'Unbekannt' }}</span>
+                 </div>
+               </div>
+            </div>
+
+            <div class="space-y-3">
+              <div v-for="(task, tIdx) in getActiveBlock(activeMfa)?.tasks || []" :key="tIdx"
+                   :class="getTaskContainerClass(activeMfa, activeBlockIndex, tIdx)"
+                   class="flex flex-col p-3.5 rounded-xl border transition-all duration-300 shadow-xs">
+                
+                <div class="flex items-start gap-3 w-full mb-3">
+                  <span :class="getTaskTextClass(activeMfa, activeBlockIndex, tIdx)" class="text-[13px] leading-relaxed font-bold flex-grow">
+                    {{ task }}
+                    <span v-if="getTaskTimestamp(activeMfa, activeBlockIndex, tIdx)" class="text-[10px] font-mono font-bold ml-2 px-2 py-0.5 rounded border inline-block"
+                          :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-red-100 text-red-700 border-red-300' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-grau-200 text-grau-700 border-grau-300' : 'bg-emerald-100/80 text-emerald-700 border-emerald-300/60'">
+                      {{ getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? '❌' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? '⏭️' : '✓' }} {{ getTaskTimestamp(activeMfa, activeBlockIndex, tIdx) }}
+                    </span>
+                    <span v-if="getTaskDelay(activeMfa, activeBlockIndex, tIdx) > 0" class="text-[10px] font-mono text-red-700 font-bold ml-1.5 bg-red-100 px-2 py-0.5 rounded border border-red-300 inline-block animate-pulse">
+                      ⚠️ +{{ getTaskDelay(activeMfa, activeBlockIndex, tIdx) }} Min
+                    </span>
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" @click.prevent="toggleTaskChecked(activeMfa, activeBlockIndex, tIdx, 'done')" :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done' ? 'bg-emerald-500 text-white shadow-inner' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition border shadow-sm flex items-center gap-1.5">
+                    <span>✅</span> Geschafft
+                  </button>
+                  <button type="button" @click.prevent="triggerFailTask(activeMfa, activeBlockIndex, tIdx, task)" :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-red-500 text-white shadow-inner' : 'bg-white text-red-700 border-red-200 hover:bg-red-50'" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition border shadow-sm flex items-center gap-1.5">
+                    <span>❌</span> Nicht geschafft
+                  </button>
+                  <button type="button" @click.prevent="toggleTaskChecked(activeMfa, activeBlockIndex, tIdx, 'skipped')" :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-grau-500 text-white shadow-inner' : 'bg-white text-grau-600 border-grau-200 hover:bg-grau-50'" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition border shadow-sm flex items-center gap-1.5">
+                    <span>⏭️</span> Nicht notwendig
+                  </button>
+                  <button type="button" @click.prevent="openNoteEditor(activeMfa, activeBlockIndex, tIdx, task)" :class="getTaskNote(activeMfa, activeBlockIndex, tIdx) ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50'" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition border shadow-sm flex items-center gap-1.5">
+                    <span>💬</span> {{ getTaskNote(activeMfa, activeBlockIndex, tIdx) ? 'Kommentar bearbeiten' : 'Kommentar' }}
+                  </button>
+                </div>
+
+                <div v-if="getTaskNote(activeMfa, activeBlockIndex, tIdx)" class="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-950 flex items-start gap-2">
+                  <span class="text-amber-500">💬</span>
+                  <div><span class="font-black text-[10px] text-amber-800 block uppercase mb-0.5">Notiz / Grund:</span><span class="font-medium">{{ getTaskNote(activeMfa, activeBlockIndex, tIdx) }}</span></div>
+                </div>
+              </div>
+            </div>
+         </div>
+      </div>
+
+      <div v-else-if="activeView === 'master'" class="animate-fade-in space-y-4">
+         <div v-if="isEmployeeFreeToday(activeMfa)" class="bg-gold-50/50 border border-gold-200 p-8 rounded-2xl text-center space-y-2">
+            <span class="text-5xl">🏖️</span>
+            <h4 class="text-lg font-black text-gold-900">Schönen freien Tag!</h4>
+         </div>
+         <div v-else class="space-y-4">
+            <div v-for="(phase, bIdx) in getMfaActiveScheduleAndFunction(activeMfa)?.schedule || []" :key="bIdx" class="mb-4 border border-grau-200 rounded-2xl overflow-hidden bg-white shadow-3xs hover:border-grau-300 transition duration-150">
+              <div @click.prevent="activeBlockIndex = bIdx; activeView = 'phase'" class="px-4 py-3 border-b flex justify-between items-center cursor-pointer" :class="getRoomBadgeStyle(phase?.room)">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xs font-mono font-black bg-white/40 px-2 py-0.5 rounded">{{ phase?.time || '?' }}</span>
+                  <span class="text-xs font-bold">{{ getRoomEmoji(phase?.room) }} {{ phase?.room || '?' }}</span>
+                </div>
+                <span class="text-[10px] font-black uppercase text-grau-500 bg-white px-2 py-1 rounded-lg">🔍 Details</span>
+              </div>
+              <div class="p-4 space-y-2 bg-white/50">
+                 <div v-for="(task, tIdx) in phase?.tasks || []" :key="tIdx" class="flex flex-col p-2.5 rounded-xl border bg-white">
+                   <div class="flex items-start gap-2.5">
+                     <span class="text-xs">
+                       <span v-if="getTaskCheckedState(activeMfa, bIdx, tIdx) === 'done'">✅</span>
+                       <span v-else-if="getTaskCheckedState(activeMfa, bIdx, tIdx) === 'failed'">❌</span>
+                       <span v-else-if="getTaskCheckedState(activeMfa, bIdx, tIdx) === 'skipped'">⏭️</span>
+                       <span v-else>⏳</span>
+                     </span>
+                     <span class="text-xs font-semibold" :class="getTaskTextClass(activeMfa, bIdx, tIdx)">{{ task }}</span>
+                   </div>
+                 </div>
+              </div>
+            </div>
+         </div>
+      </div>
+
+      <div v-if="!isEmployeeFreeToday(activeMfa)" class="mt-6 pt-5 border-t border-grau-100">
+         <div class="flex justify-between items-center text-xs text-grau-500 font-semibold mb-2">
+            <span>Tagesfortschritt:</span>
+            <span>{{ getMfaCompletionStats(activeMfa)?.done || 0 }}/{{ getMfaCompletionStats(activeMfa)?.total || 0 }} behandelt ({{ getMfaCompletionStats(activeMfa)?.percent || 0 }}%)</span>
+         </div>
+         <div class="w-full bg-grau-100 h-2 rounded-full overflow-hidden">
+            <div class="bg-gradient-to-r from-gold-300 to-gold-400 h-full rounded-full transition-all duration-300" :style="{ width: (getMfaCompletionStats(activeMfa)?.percent || 0) + '%' }"></div>
+         </div>
+      </div>
+    </div>
+
+    <div v-if="!isAdminActive && !isEmployeeFreeToday(activeMfa)" class="bg-white rounded-3xl shadow-sm border border-grau-200 p-6 animate-fade-in w-full">
+      <div class="flex items-center gap-2 mb-4 pb-2 border-b">
+         <span class="text-lg">⚡</span>
+         <h3 class="text-base font-bold text-grau-800">Zusätzliche Tagesaufgabe vergeben</h3>
+      </div>
+      <div class="p-5 rounded-2xl bg-gold-50/50 border border-gold-200">
+         <form @submit.prevent="addCustomTask" class="space-y-3 flex flex-col md:flex-row md:items-end gap-3">
+            <div class="w-full md:w-48">
+              <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Zeitfenster:</label>
+              <select v-model="newCustomTask.time" class="text-xs bg-white border rounded-xl p-2.5 outline-none w-full font-semibold">
+                 <option v-for="phase in getMfaActiveScheduleAndFunction(activeMfa)?.schedule || []" :key="phase?.time || Math.random()" :value="phase?.time">{{ phase?.time || 'Unbekannt' }}</option>
+              </select>
+            </div>
+            <div class="flex-grow">
+              <label class="block text-[10px] font-bold text-grau-500 uppercase mb-1">Aufgabe:</label>
+              <input type="text" v-model="newCustomTask.task" placeholder="Z.B. Labor-Müll leeren..." required class="w-full text-xs p-2.5 rounded-xl border outline-none bg-white" />
+            </div>
+            <button type="submit" class="bg-grau-700 hover:bg-grau-850 text-gold-300 text-xs font-bold py-2.5 px-6 rounded-xl shadow h-[44px] shrink-0 transition">Eintragen</button>
+         </form>
+      </div>
+    </div>
+
+    <div v-if="!isAdminActive && !isEmployeeFreeToday(activeMfa)" class="bg-white rounded-3xl shadow-sm border border-grau-200 p-6 animate-fade-in w-full">
+      <div class="flex items-center gap-2 mb-4 pb-2 border-b border-grau-200">
+         <span class="text-lg">🔮</span>
+         <h3 class="text-base font-bold text-grau-800">Deine Dienstrollen-Vorschau</h3>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+         <div v-for="projection in rotationProjections" :key="projection.month" class="bg-grau-50/50 rounded-2xl border border-grau-200 p-4 shadow-3xs">
+            <h4 class="text-xs font-black text-grau-500 uppercase tracking-widest border-b border-grau-200 pb-2 mb-3 text-center bg-white py-1.5 rounded-lg shadow-sm">{{ projection.month }}</h4>
+            <div class="space-y-2">
+              <div v-for="(mfa, role) in projection.assignments" :key="role" class="flex justify-between items-center text-xs">
+                <span class="text-grau-600 font-semibold truncate pr-2">{{ role }}</span>
+                <span :class="mfa === activeMfa ? 'bg-gold-100 text-gold-900 border-gold-300 ring-1 ring-gold-400 font-black scale-105 transform' : 'bg-white text-grau-700 border-grau-200 font-bold'" class="px-2 py-1 rounded-lg border shadow-3xs shrink-0 text-center min-w-[36px]">{{ mfa }}</span>
+              </div>
+            </div>
+         </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div v-if="failModal.show" class="fixed inset-0 bg-[#18181b]/90 z-50 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+    <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-red-200 flex flex-col gap-4">
+      <div class="flex items-center gap-3 border-b border-grau-100 pb-3">
+         <span class="text-3xl">❌</span>
+         <div>
+           <h3 class="text-lg font-black text-red-700 leading-none">Nicht geschafft</h3>
+           <p class="text-[11px] text-grau-500 font-bold mt-1 uppercase tracking-wider">Grund zwingend erforderlich</p>
+         </div>
+      </div>
+      <div class="text-sm font-bold text-grau-800 bg-grau-50 p-3 rounded-xl border border-grau-200">{{ failModal.taskName }}</div>
+      <textarea v-model="failModal.value" placeholder="Warum konnte diese Aufgabe nicht erledigt werden? (z.B. Patientenansturm, Software hing...)" class="w-full h-28 text-sm p-3 border-2 border-grau-300 rounded-xl outline-none focus:border-red-400 bg-white shadow-inner resize-none"></textarea>
+      <div class="flex gap-3 mt-2">
+         <button @click="saveFailTask" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-black tracking-wider py-3 rounded-xl shadow transition text-sm">Speichern</button>
+         <button @click="failModal.show = false" class="w-1/3 bg-grau-100 hover:bg-grau-200 text-grau-700 font-bold py-3 rounded-xl border border-grau-300 transition text-sm">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+// ============================================================
+// DATEI: src/components/TeamRadar.vue
+// ============================================================
+
+<script setup>
+import { ref } from 'vue';
+import { useAblaufState } from '../composables/useAblaufState';
+
+const {
+  realMfas,
+  getEmployeeFullName,
+  getMfaActiveScheduleAndFunction,
+  getMfaRadarStatus,      // <-- Das ist der neue, schlaue Radar-Befehl!
+  getTaskCheckedState,
+  getTaskTimestamp,       // <-- Für die Uhrzeiten beim Abhaken
+  getTaskTextClass,
+  getTaskNote,
+  getRoomBadgeStyle,
+  getRoomEmoji,
+  getMfaCompletionStats,
+  isEmployeeFreeToday
+} = useAblaufState();
+
+// Steuert das Ein- und Ausklappen des gesamten Monitors
+const isMonitorOpen = ref(true);
+</script>
+
+<template>
+  <div class="bg-[#18181b] border border-[#27272a] shadow-xl text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-all duration-300">
+    
+    <div class="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-grau-600 via-gold-300 to-grau-800 z-20"></div>
+
+    <div @click="isMonitorOpen = !isMonitorOpen" class="flex justify-between items-center mb-6 mt-2 pb-4 border-b border-[#3f3f46] cursor-pointer select-none group">
+      <div class="flex items-center gap-2">
+        <span class="text-xl group-hover:scale-110 transition-transform">📍</span>
+        <h2 class="text-lg font-black text-gold-400 uppercase tracking-widest">
+          Live-Team-Monitor
+        </h2>
+      </div>
+      <button type="button" class="text-gray-500 hover:text-white transition-colors text-lg">
+        <span v-if="isMonitorOpen">▲</span>
+        <span v-else>▼</span>
+      </button>
+    </div>
+
+    <div v-show="isMonitorOpen" class="flex flex-col gap-6 w-full animate-fade-in">
+      
+      <div v-for="mfa in realMfas" :key="mfa" class="flex flex-col bg-[#27272a] border border-[#3f3f46] rounded-[24px] overflow-hidden shadow-lg">
+        
+        <div class="p-4 flex justify-between items-center border-b border-[#3f3f46] bg-[#1f1f22]">
+          <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-grau-900 font-black flex items-center justify-center text-sm shadow-inner ring-2 ring-gold-300/30">{{ mfa }}</div>
+            <div class="flex flex-col">
+              <span class="text-[15px] font-black text-white leading-tight">{{ getEmployeeFullName(mfa) }}</span>
+              <span class="text-[11px] font-medium text-gold-400/90">{{ getMfaActiveScheduleAndFunction(mfa)?.currentFunction || 'Unbekannt' }}</span>
+            </div>
+          </div>
+          
+          <div :class="getRoomBadgeStyle(getMfaRadarStatus(mfa)?.room)" class="px-3 py-1.5 rounded-xl text-[10px] font-bold shadow-sm border flex items-center gap-1.5 whitespace-nowrap">
+            <span>{{ getRoomEmoji(getMfaRadarStatus(mfa)?.room) }}</span>
+            <span>{{ getMfaRadarStatus(mfa)?.room || 'Pause' }}</span>
+          </div>
+        </div>
+        
+        <div class="p-5 flex-grow flex flex-col justify-between">
+          <div class="space-y-4">
+            
+            <template v-if="getMfaRadarStatus(mfa)?.isFree || isEmployeeFreeToday(mfa)">
+               <div class="text-sm font-medium text-gray-400 italic py-2">Genießt den freien Tag! 🏖️</div>
+            </template>
+            
+            <template v-else-if="getMfaRadarStatus(mfa)?.isFeierabend">
+               <div class="text-sm font-medium text-gray-400 italic py-2">Schicht beendet 🎉</div>
+            </template>
+            
+            <template v-else>
+              <div v-if="getMfaRadarStatus(mfa)?.time" class="flex items-center justify-between bg-[#1f1f22] px-3.5 py-2 rounded-xl border" :class="getMfaRadarStatus(mfa)?.isDelayed ? 'border-red-500/50' : 'border-[#3f3f46]'">
+                <span class="font-bold text-gold-400 flex items-center gap-1.5 text-xs">⏱️ Arbeitet an Zeitfenster:</span>
+                <div class="flex items-center gap-2">
+                   <span v-if="getMfaRadarStatus(mfa)?.isDelayed" class="text-[10px] bg-red-600 text-white font-black px-2 py-0.5 rounded uppercase tracking-wider animate-pulse shadow-[0_0_8px_rgba(220,38,38,0.6)]">Überfällig</span>
+                   <span class="font-mono font-black text-white tracking-wide text-xs">{{ getMfaRadarStatus(mfa)?.time }}</span>
+                </div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div v-for="(task, tIdx) in getMfaRadarStatus(mfa)?.tasks || []" :key="tIdx" class="flex items-start gap-3">
+                  <span class="text-xs mt-[1px] opacity-80 shrink-0">
+                    <span v-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'done'">✅</span>
+                    <span v-else-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'failed'">❌</span>
+                    <span v-else-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'skipped'">⏭️</span>
+                    <span v-else class="text-gray-500 text-[18px] leading-none block mt-[2px]">•</span>
+                  </span>
+                  <div class="flex-grow">
+                    <p class="text-[13px] font-medium leading-snug" :class="['done', 'skipped', 'failed'].includes(getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)) ? 'text-gray-500 line-through' : 'text-gray-200'">
+                      {{ task }}
+                      <span v-if="getTaskTimestamp(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)" class="text-[10px] font-mono text-emerald-400 font-bold ml-1.5">
+                        ({{ getTaskTimestamp(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) }})
+                      </span>
+                    </p>
+                    <div v-if="getTaskNote(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)" class="text-[10px] text-amber-200/90 bg-amber-900/30 px-2 py-1 rounded-md border border-amber-500/30 inline-block mt-1.5">
+                      💬 {{ getTaskNote(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div v-if="getMfaRadarStatus(mfa)?.nextInfo" class="flex items-center gap-2 mt-4 pt-4 border-t border-[#3f3f46]/50 text-[11px] font-medium text-gold-400/90">
+                <span>⏭️</span>
+                <span>{{ getMfaRadarStatus(mfa)?.nextInfo }}</span>
+              </div>
+            </template>
+
+          </div>
+          
+          <div class="mt-6 pt-4 border-t border-[#3f3f46]">
+             <div class="flex justify-between items-center text-[10px] text-gray-400 font-bold mb-2">
+                <span class="uppercase tracking-wider">Fortschritt</span>
+                <span>{{ getMfaCompletionStats(mfa)?.done || 0 }}/{{ getMfaCompletionStats(mfa)?.total || 0 }} ({{ getMfaCompletionStats(mfa)?.percent || 0 }}%)</span>
+             </div>
+             <div class="w-full bg-[#18181b] h-1.5 rounded-full overflow-hidden shadow-inner border border-[#3f3f46]">
+                <div class="bg-gradient-to-r from-gold-500 to-gold-400 h-full rounded-full transition-all duration-300"
+                     :style="{ width: (getMfaCompletionStats(mfa)?.percent || 0) + '%' }"></div>
+             </div>
+          </div>
+          
+        </div>
+      </div>
+
+    </div>
+  </div>
+</template>
+
+
+// ============================================================
+// DATEI: src/components/ToastList.vue
+// ============================================================
+
+
+
+
+// ============================================================
+// DATEI: src/composables/useAblaufState.js
+// ============================================================
+
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, unref, nextTick } from 'vue';
+import { io } from "socket.io-client";
+import { defaultEmployees } from '../employeeDefaults';
+import { defaultFunctionAssignments, defaultAllowedRoles, defaultWeeklyAttendance } from '../dienstplanDefaults';
+import { defaultSchedules } from '../rollenDefaults';
+
+// ============================================================================
+// 1. GLOBALER ZUSTAND (STATE & REFS)
+// ============================================================================
+
+const state = reactive({
+  practiceName: "Praxis Rodriguez",
+  roomsConfig: {
+    "Labor": { color: "bg-emerald-50 text-emerald-800 border-emerald-200", badge: "bg-emerald-600 text-white", emoji: "🧪" },
+    "Anmeldung 1": { color: "bg-blue-50 text-blue-800 border-blue-200", badge: "bg-blue-600 text-white", emoji: "🛎️" },
+    "Anmeldung 2": { color: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200", badge: "bg-fuchsia-600 text-white", emoji: "🖥️" },
+    "Büro": { color: "bg-amber-50 text-amber-800 border-amber-200", badge: "bg-amber-500 text-slate-900", emoji: "📂" },
+    "Hausbesuch (Unterwegs)": { color: "bg-grau-100 text-grau-800 border-grau-300", badge: "bg-grau-600 text-white", emoji: "🚗" },
+    "Pause": { color: "bg-red-50 text-red-800 border-red-200", badge: "bg-red-500 text-white", emoji: "☕" },
+    "Feierabend": { color: "bg-grau-100 text-grau-400 border-grau-200", badge: "bg-grau-500 text-white", emoji: "🎉" },
+    "Freier Tag": { color: "bg-gold-50 text-gold-800 border-gold-200", badge: "bg-gold-300 text-grau-900", emoji: "🏖️" },
+    "Springer": { color: "bg-teal-50 text-teal-800 border-teal-200", badge: "bg-teal-600 text-white", emoji: "🔄" }
+  },
+  loggedInUser: null, 
+  
+  employeeData: JSON.parse(JSON.stringify(defaultEmployees)), 
+  functionAssignments: JSON.parse(JSON.stringify(defaultFunctionAssignments)),
+  allowedRoles: JSON.parse(JSON.stringify(defaultAllowedRoles)),
+  weeklyAttendance: JSON.parse(JSON.stringify(defaultWeeklyAttendance)),
+  earlyFeierabend: {}, 
+  customizableSchedules: JSON.parse(JSON.stringify(defaultSchedules)),
+  
+  userCheckedStates: {},
+  taskTimestamps: {}, 
+  taskDelays: {},  
+  failedTasks: {}, 
+  taskNotes: {},
+  customTasks: {},
+  phaseStates: {},
+  dailyArchive: {}, 
+  lastResetDate: ""
+});
+
+const enforceSystemTemplates = () => {
+  if (!state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"]) {
+    state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"] = JSON.parse(JSON.stringify(defaultSchedules["Sonderzeit MC (13-14 Uhr)"]));
+  }
+  if (!state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"]) {
+    state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"] = JSON.parse(JSON.stringify(defaultSchedules["Donnerstag Büro (12-13 Uhr)"]));
+  }
+};
+
+// UI STATI & MODALS
+const isTestMode = ref(localStorage.getItem('mfa_sim_active') === 'true');
+const simulatedDay = ref(localStorage.getItem('mfa_sim_day') || "Mo");
+const simulatedTime = ref(localStorage.getItem('mfa_sim_time') || "08:15");
+
+const activeMfa = ref(localStorage.getItem('mfa_active_user') || null);
+const activeBlockIndex = ref(0);
+const activeView = ref("phase");
+
+const realTime = ref(new Date());
+const adminSelectedFunction = ref("MFA Labor");
+const toasts = ref([]);
+const reportModalOpen = ref(false);
+const selectedReportMonth = ref(new Date().toISOString().slice(0, 7)); 
+
+const newEmp = reactive({ id: "", firstName: "", lastName: "", role: "mfa", password: "" });
+const newPhase = reactive({ time: "", room: "Labor", firstTask: "" });
+const newStandardTasks = reactive({});
+const newRoom = reactive({ name: "", emoji: "📍" }); 
+const editingTaskKey = ref(null);
+const editingTaskValue = ref("");
+const quickTasks = reactive({});
+const newCustomTask = reactive({ recipient: "MC", time: "08:00 - 08:20", task: "" });
+const newRoleName = ref("");
+
+const confirmModal = reactive({ show: false, title: "", text: "", onConfirm: () => {} });
+const noteModal = reactive({ show: false, uid: "", taskName: "", value: "" });
+const renameRoleModal = reactive({ show: false, value: "" });
+const exportCodeModal = reactive({ show: false, code: "" });
+const failModal = reactive({ show: false, uid: "", taskName: "", value: "", mfa: "", bIdx: -1, tIdx: -1 });
+
+// SYSTEM & NETZWERK
+const syncStatusText = ref("Suche Praxisserver...");
+const syncStatusDotClass = ref("bg-amber-500");
+let socket = null;
+let syncActive = false;
+let audioCtx = null;
+let clockInterval = null;
+let isSetupComplete = false;
+let lastOvertimeBeep = 0;
+
+
+// ============================================================================
+// 2. COMPUTED PROPERTIES (GETTER)
+// ============================================================================
+
+const isLoggedIn = computed(() => state.loggedInUser !== null);
+const isAdminActive = computed(() => state.employeeData[unref(activeMfa)]?.role === "admin");
+
+const sortedEmployeeList = computed(() => {
+  return Object.keys(state.employeeData).sort((a, b) => {
+    return state.employeeData[b].role.localeCompare(state.employeeData[a].role);
+  });
+});
+const realMfas = computed(() => sortedEmployeeList.value.filter(m => state.employeeData[m].role !== 'admin'));
+
+const currentDay = computed(() => {
+  if (isTestMode.value) return unref(simulatedDay);
+  return ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][realTime.value.getDay()] || "Mo";
+});
+
+const formattedRealTime = computed(() => {
+  const h = String(realTime.value.getHours()).padStart(2, '0');
+  const m = String(realTime.value.getMinutes()).padStart(2, '0');
+  const s = String(realTime.value.getSeconds()).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+});
+
+const currentTimeMinutes = computed(() => {
+  if (isTestMode.value) {
+    const [h, m] = unref(simulatedTime).split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+  return realTime.value.getHours() * 60 + realTime.value.getMinutes();
+});
+
+const monthlyKPIs = computed(() => {
+  let total = 0, done = 0;
+  const [year, month] = selectedReportMonth.value.split('-');
+  const prefix = `${year}-${month.padStart(2, '0')}`;
+  Object.keys(state.dailyArchive).forEach(dateStr => {
+    if (dateStr.startsWith(prefix)) {
+      Object.values(state.dailyArchive[dateStr]).forEach(mfaStats => {
+        if(mfaStats) { total += mfaStats.total || 0; done += mfaStats.done || 0; }
+      });
+    }
+  });
+  return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
+});
+
+const monthlyProblemTasks = computed(() => {
+  const counts = {};
+  Object.keys(state.failedTasks || {}).forEach(key => {
+    const f = state.failedTasks[key];
+    if (f && f.taskName) { const name = `${f.taskName} (${f.mfa})`; counts[name] = (counts[name] || 0) + 1; }
+  });
+  return Object.keys(counts).map(name => ({ name, count: counts[name] })).sort((a, b) => b.count - a.count);
+});
+
+const monthlyTimeDrainers = computed(() => {
+  const list = [];
+  Object.keys(state.taskDelays || {}).forEach(key => {
+    const d = state.taskDelays[key];
+    if (d && d.min > 0) list.push({ name: `${d.taskName} (${d.mfa}, Schicht: ${d.time})`, avgOvertime: d.min });
+  });
+  return list.sort((a, b) => b.avgOvertime - a.avgOvertime);
+});
+
+const monthlyNotes = computed(() => {
+  return [
+    { date: "02.07", mfa: "CS", task: "Doccelerate Eingang", text: "Software hat heute Morgen 20 Minuten gehangen." },
+    { date: "05.07", mfa: "HS", task: "Blutentnahmen", text: "Drei Patienten sind ohne Termin aufgeschlagen, massive Verzögerung." }
+  ];
+});
+
+const daysInCurrentMonth = computed(() => {
+  const [year, month] = selectedReportMonth.value.split('-');
+  return new Date(year, parseInt(month), 0).getDate();
+});
+
+const currentMonthName = computed(() => {
+  const [year, month] = selectedReportMonth.value.split('-');
+  const date = new Date(year, parseInt(month) - 1, 1);
+  return date.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+});
+
+
+// ============================================================================
+// 3. SOUND & UI UTILITIES
+// ============================================================================
+
+const playSound = (type) => {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'done') {
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+    } else if (type === 'overtime') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); 
+      gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+    }
+  } catch (e) {}
+};
+
+const addToast = (text) => {
+  const id = Date.now();
+  toasts.value.push({ id, text });
+  setTimeout(() => removeToast(id), 4000);
+};
+
+const removeToast = (id) => { toasts.value = toasts.value.filter(t => t.id !== id); };
+
+const generateSchedulesCode = () => {
+  const jsonStr = JSON.stringify(state.customizableSchedules, null, 2);
+  exportCodeModal.code = `// Hier legst du einmalig die Werkseinstellungen für alle Arbeitsabläufe fest.\n// Das ist der unzerstörbare Standard, falls die Datenbank je gelöscht wird.\n\nexport const defaultSchedules = ${jsonStr};\n`;
+  exportCodeModal.show = true;
+};
+
+const copyExportCode = () => {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(exportCodeModal.code).then(() => { addToast("📋 Code erfolgreich kopiert!"); });
+  } else {
+    const textArea = document.createElement("textarea");
+    textArea.value = exportCodeModal.code;
+    document.body.appendChild(textArea);
+    textArea.focus(); textArea.select();
+    try { document.execCommand('copy'); addToast("📋 Code erfolgreich kopiert!"); } 
+    catch (err) { addToast("⚠️ Bitte Text manuell kopieren."); }
+    document.body.removeChild(textArea);
+  }
+};
+
+
+// ============================================================================
+// 4. DATEN, SYNC & LOKALER SERVER
+// ============================================================================
+
+const login = (userId, pwd) => {
+  const user = state.employeeData[userId];
+  if (user && !user.password) { user.password = user.role === 'admin' ? 'ADMIN' : 'Pass123!'; saveState(); }
+  if (user && user.password === pwd) {
+    state.loggedInUser = userId; activeMfa.value = userId;
+    localStorage.setItem('mfa_active_user', userId); saveState(); return true;
+  }
+  return false;
+};
+
+const logout = () => {
+  state.loggedInUser = null; activeMfa.value = null; isAdminActive.value = false;
+  localStorage.removeItem('mfa_active_user'); saveState(); window.location.reload(); 
+};
+
+const saveState = async () => {
+  const currentScroll = window.scrollY;
+  localStorage.setItem('mfa_sim_active', isTestMode.value); localStorage.setItem('mfa_sim_day', simulatedDay.value); localStorage.setItem('mfa_sim_time', simulatedTime.value);
+  if (socket && syncActive) { socket.emit('update-state', state); } 
+  else { localStorage.setItem('mfa_v62_vue_states', JSON.stringify(state)); }
+  await nextTick(); window.scrollTo({ top: currentScroll, behavior: 'instant' });
+};
+
+
+// ============================================================================
+// 5. MITARBEITER & AUFGABEN LOGIK
+// ============================================================================
+
+const getEmployeeFullName = (mfa) => {
+  const resolvedMfa = unref(mfa); const emp = state.employeeData[resolvedMfa];
+  return emp ? `${emp.firstName} ${emp.lastName}`.trim() : resolvedMfa;
+};
+
+const getEmployeeSubRole = (mfa) => {
+  const resolvedMfa = unref(mfa);
+  if (state.employeeData[resolvedMfa]?.role === 'admin') return 'Admin';
+  return Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === resolvedMfa) || "MFA";
+};
+
+const isEmployeeFreeToday = (mfa) => {
+  const resolvedMfa = unref(mfa);
+  if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
+  return state.weeklyAttendance[resolvedMfa]?.[currentDay.value] === false;
+};
+
+const getMfaActiveScheduleAndFunction = (mfa) => {
+  try {
+    enforceSystemTemplates(); 
+    const resolvedMfa = unref(mfa);
+    let baseRole = state.employeeData[resolvedMfa]?.role === 'admin' 
+      ? unref(adminSelectedFunction) 
+      : Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === resolvedMfa);
+    
+    if (!baseRole && resolvedMfa !== 'CS') return { schedule: [], currentFunction: "Pause/Bereitschaft" };
+
+    let displayFunction = baseRole || "MFA";
+    let scheduleRaw = [];
+
+    const getBlockStartMin = (timeStr) => {
+      if (!timeStr || !timeStr.includes(' - ')) return 0;
+      const parts = timeStr.split(' - ');
+      const [sh, sm] = parts[0].split(':').map(Number);
+      return (sh || 0) * 60 + (sm || 0);
+    };
+
+    function blockTime(b) { return b ? (b.time || b.zeit) : ''; }
+
+    const originalCsRole = Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === 'CS');
+    const originalBueroMfa = state.functionAssignments["MFA Büro"] || "MC";
+
+    if (state.employeeData[resolvedMfa]?.role !== 'admin') {
+      if (resolvedMfa === 'CS') {
+        const myMorningRole = baseRole || "MFA Anmeldung";
+        const morningBlocks = (state.customizableSchedules[myMorningRole] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 720);
+        scheduleRaw = [...morningBlocks, ...afternoonBlocks];
+        displayFunction = `${myMorningRole} / ab 12 Uhr Büro`;
+      } 
+      else if (resolvedMfa === originalBueroMfa) {
+        const morningBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) < 720);
+        
+        let middayBlocks = [];
+        if (currentDay.value === 'Do' || isEmployeeFreeToday('CS')) {
+          middayBlocks = state.customizableSchedules["Donnerstag Büro (12-13 Uhr)"] || [];
+        } else {
+          middayBlocks = originalCsRole ? (state.customizableSchedules[originalCsRole] || []).filter(b => {
+            const start = getBlockStartMin(blockTime(b));
+            return start >= 720 && start < 780;
+          }) : [];
+        }
+
+        const afternoonBlocks = (state.customizableSchedules["MFA Büro"] || []).filter(b => getBlockStartMin(blockTime(b)) >= 780);
+        scheduleRaw = [...morningBlocks, ...middayBlocks, ...afternoonBlocks];
+        
+        displayFunction = (currentDay.value === 'Do' || isEmployeeFreeToday('CS'))
+          ? `MFA Büro (Donnerstags-Plan)`
+          : `MFA Büro / 12-13 Uhr ${originalCsRole || 'Vertretung'}`;
+      }
+      else {
+        let actualRole = baseRole;
+        if (baseRole && baseRole.toLowerCase().includes('springer')) {
+          let absentRole = null;
+          for (let role of Object.keys(state.functionAssignments)) {
+            if (role !== baseRole) {
+              let assigned = state.functionAssignments[role];
+              if (isEmployeeFreeToday(assigned)) { absentRole = role; break; }
+            }
+          }
+          if (absentRole) { actualRole = absentRole; displayFunction = `vertritt ${absentRole}`; }
+        }
+        scheduleRaw = state.customizableSchedules[actualRole] || [];
+      }
+    } else {
+      scheduleRaw = state.customizableSchedules[baseRole] || [];
+    }
+
+    if (resolvedMfa === 'MC') {
+      const mcExtra = state.customizableSchedules["Sonderzeit MC (13-14 Uhr)"] || [];
+      scheduleRaw = [...scheduleRaw, ...mcExtra];
+    }
+
+    let schedule = JSON.parse(JSON.stringify(scheduleRaw));
+    
+    if (state.earlyFeierabend?.[resolvedMfa]) {
+      schedule = schedule.filter(b => getBlockStartMin(blockTime(b)) < 720);
+    }
+
+    schedule = schedule.map(block => { if (!block.tasks) block.tasks = []; return block; });
+
+    schedule.forEach(block => {
+      if(block && blockTime(block)) {
+          const key = `${currentDay.value}||${resolvedMfa}||${blockTime(block)}`;
+          if (state.customTasks[key]) block.tasks.push(...state.customTasks[key]);
+      }
+    });
+
+    return { schedule, currentFunction: displayFunction };
+  } catch(e) { return { schedule: [], currentFunction: "Systemfehler" }; }
+};
+
+const getMfaCurrentStatus = (mfa) => {
+  try {
+    const resolvedMfa = unref(mfa);
+    const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
+    if (isEmployeeFreeToday(resolvedMfa)) return { room: "Freier Tag", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
+    
+    const curMin = currentTimeMinutes.value;
+    let activeBlock = null;
+    let blockIdx = -1;
+
+    for (let i = 0; i < schedule.length; i++) {
+      if (!schedule[i]?.time || !schedule[i].time.includes(' - ')) continue;
+      const parts = schedule[i].time.split(' - ');
+      const [sh, sm] = parts[0].split(':').map(Number);
+      const [eh, em] = parts[1].split(':').map(Number);
+      
+      const startMin = sh * 60 + sm;
+      const endMin = eh * 60 + em;
+
+      if (curMin >= startMin && curMin < endMin) {
+        activeBlock = schedule[i]; blockIdx = i;
+        const pKey = `${currentDay.value}_${resolvedMfa}_${i}`;
+        if (!state.phaseStates[pKey]) state.phaseStates[pKey] = {};
+        if (!state.phaseStates[pKey].start) state.phaseStates[pKey].start = Date.now();
+        break;
+      }
+    }
+
+    if (!activeBlock) return { room: "Feierabend", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
+
+    let nextInfo = "Danach: Feierabend 🎉";
+    if (blockIdx + 1 < schedule.length && schedule[blockIdx + 1]?.time) {
+      const next = schedule[blockIdx + 1];
+      nextInfo = `🔜 Danach: ${next.room || 'Unbekannt'} (${next.time.split(' - ')[0]} Uhr)`;
+    }
+
+    return { room: activeBlock.room || "Unbekannt", time: activeBlock.time || "", tasks: activeBlock.tasks || [], nextInfo, blockIndex: blockIdx, activeBlockTasks: activeBlock.tasks || [] };
+  } catch(e) { return { room: "Fehler", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] }; }
+};
+
+// ============================================================================
+// NEU: HIER IST DIE ECHTE RADAR-SUCHE FÜR DEN TEAM-MONITOR
+// ============================================================================
+const getMfaRadarStatus = (mfa) => {
+  try {
+    const resolvedMfa = unref(mfa);
+    if (isEmployeeFreeToday(resolvedMfa)) return { isFree: true };
+
+    const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
+    const curMin = currentTimeMinutes.value;
+    let targetBlock = null;
+    let blockIdx = -1;
+    let isDelayed = false;
+
+    // Suche die älteste Phase, in der noch Aufgaben NICHT abgehakt sind
+    for (let i = 0; i < schedule.length; i++) {
+      if (!schedule[i]?.time || !schedule[i].time.includes(' - ')) continue;
+      const parts = schedule[i].time.split(' - ');
+      const [sh, sm] = parts[0].split(':').map(Number);
+      const [eh, em] = parts[1].split(':').map(Number);
+      const startMin = sh * 60 + sm;
+      const endMin = eh * 60 + em;
+
+      if (startMin <= curMin) {
+        const block = schedule[i];
+        let allDone = true;
+        if (block.tasks && block.tasks.length > 0) {
+          allDone = block.tasks.every((_, tIdx) => {
+             const stateStr = state.userCheckedStates[`${currentDay.value}_${resolvedMfa}_${i}_${tIdx}`];
+             return ['done', 'failed', 'skipped'].includes(stateStr);
+          });
+        }
+        
+        if (!allDone) {
+           targetBlock = block;
+           blockIdx = i;
+           isDelayed = endMin <= curMin; // Wenn Endzeit schon in der Vergangenheit liegt
+           break;
+        }
+      }
+    }
+
+    // Wenn alles abgehakt ist, zeige einfach die aktuelle oder nächste anstehende Phase
+    if (!targetBlock) {
+       for (let i = 0; i < schedule.length; i++) {
+          if (!schedule[i]?.time || !schedule[i].time.includes(' - ')) continue;
+          const parts = schedule[i].time.split(' - ');
+          const [sh, sm] = parts[0].split(':').map(Number);
+          const [eh, em] = parts[1].split(':').map(Number);
+          if (curMin < (eh * 60 + em)) {
+            targetBlock = schedule[i]; blockIdx = i; isDelayed = false; break;
+          }
+       }
+    }
+
+    if (!targetBlock) return { isFeierabend: true };
+
+    let nextInfo = "Danach: Feierabend 🎉";
+    if (blockIdx + 1 < schedule.length && schedule[blockIdx + 1]?.time) {
+      const next = schedule[blockIdx + 1];
+      nextInfo = `🔜 Danach: ${next.room || 'Unbekannt'} (${next.time.split(' - ')[0]} Uhr)`;
+    }
+
+    return { 
+        room: targetBlock.room || "Unbekannt", 
+        time: targetBlock.time || "", 
+        tasks: targetBlock.tasks || [], 
+        nextInfo, 
+        blockIndex: blockIdx, 
+        isDelayed 
+    };
+  } catch(e) { return { isFeierabend: true }; }
+};
+
+
+const getMfaCompletionStats = (mfa) => {
+  try {
+    const resolvedMfa = unref(mfa);
+    const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
+    let total = 0, done = 0;
+    schedule.forEach((phase, pIdx) => {
+      if(phase?.tasks) {
+        phase.tasks.forEach((_, tIdx) => {
+          total++;
+          if (['done', 'failed', 'skipped'].includes(state.userCheckedStates[`${currentDay.value}_${resolvedMfa}_${pIdx}_${tIdx}`])) done++;
+        });
+      }
+    });
+    return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
+  } catch(e) { return { total: 0, done: 0, percent: 0 }; }
+};
+
+const getActiveBlock = (mfa) => {
+  const resolvedMfa = unref(mfa);
+  const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
+  if (!schedule || schedule.length === 0) return null;
+  return schedule[unref(activeBlockIndex)] || schedule[0];
+};
+
+const toggleTaskChecked = (mfa, bIdx, tIdx, targetState) => {
+  try {
+      const resolvedMfa = unref(mfa);
+      const key = `${currentDay.value}_${resolvedMfa}_${bIdx}_${tIdx}`;
+      
+      if (state.userCheckedStates[key] === targetState) {
+        delete state.userCheckedStates[key];
+        delete state.taskTimestamps[key];
+        delete state.taskDelays[key];
+        delete state.failedTasks[key];
+      } else {
+        state.userCheckedStates[key] = targetState;
+        const block = getMfaActiveScheduleAndFunction(resolvedMfa).schedule[bIdx];
+        const taskName = block?.tasks?.[tIdx] || "Aufgabe";
+
+        const now = new Date();
+        state.taskTimestamps[key] = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} Uhr`;
+        
+        if (block?.time?.includes(' - ')) {
+          const [eh, em] = block.time.split(' - ')[1].split(':').map(Number);
+          if (!isNaN(eh) && !isNaN(em)) {
+            const plannedEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eh, em).getTime();
+            const nowMs = now.getTime();
+            if (nowMs > plannedEnd) {
+              const delayMin = Math.round((nowMs - plannedEnd) / 60000);
+              if (delayMin > 0) {
+                state.taskDelays[key] = { min: delayMin, taskName, mfa: resolvedMfa, time: block.time };
+              }
+            } else {
+              delete state.taskDelays[key];
+            }
+          }
+        }
+
+        if (targetState === 'failed') {
+          state.failedTasks[key] = { taskName, mfa: resolvedMfa };
+        } else {
+          delete state.failedTasks[key];
+        }
+      }
+      
+      const pKey = `${currentDay.value}_${resolvedMfa}_${bIdx}`;
+      if (!state.phaseStates[pKey]) state.phaseStates[pKey] = {};
+      
+      const blockSched = getMfaActiveScheduleAndFunction(resolvedMfa).schedule[bIdx];
+      if (blockSched && blockSched.tasks) {
+        const allDone = blockSched.tasks.every((_, idx) => ['done', 'failed', 'skipped'].includes(state.userCheckedStates[`${currentDay.value}_${resolvedMfa}_${bIdx}_${idx}`]));
+        if (allDone) {
+          state.phaseStates[pKey].stop = Date.now();
+          if(targetState === 'done') playSound('done');
+        } else {
+          delete state.phaseStates[pKey].stop;
+        }
+        if (!state.phaseStates[pKey].start) state.phaseStates[pKey].start = Date.now();
+      }
+      saveState();
+  } catch(e) {}
+};
+
+const triggerFailTask = (mfa, bIdx, tIdx, taskName) => {
+    const resolvedMfa = unref(mfa);
+    const key = `${currentDay.value}_${resolvedMfa}_${bIdx}_${tIdx}`;
+    
+    if (state.userCheckedStates[key] === 'failed') {
+        toggleTaskChecked(resolvedMfa, bIdx, tIdx, 'failed'); 
+    } else {
+        failModal.mfa = resolvedMfa;
+        failModal.bIdx = bIdx;
+        failModal.tIdx = tIdx;
+        failModal.taskName = taskName;
+        failModal.uid = key;
+        failModal.value = state.taskNotes[key] || "";
+        failModal.show = true;
+    }
+};
+
+const saveFailTask = () => {
+    if (!failModal.value.trim()) return addToast("⚠️ Bitte zwingend einen Grund angeben!");
+    state.taskNotes[failModal.uid] = failModal.value.trim(); 
+    toggleTaskChecked(failModal.mfa, failModal.bIdx, failModal.tIdx, 'failed'); 
+    failModal.show = false;
+    saveState();
+};
+
+const getTaskTimestamp = (mfa, bIdx, tIdx) => state.taskTimestamps[`${currentDay.value}_${unref(mfa)}_${bIdx}_${tIdx}`] || "";
+const getTaskDelay = (mfa, bIdx, tIdx) => state.taskDelays[`${currentDay.value}_${unref(mfa)}_${bIdx}_${tIdx}`]?.min || 0;
+const getPhaseOverdue = (mfa, bIdx) => state.phaseStates[`${currentDay.value}_${unref(mfa)}_${bIdx}`]?.overdueMin || 0;
+
+const getTaskCheckedState = (mfa, bIdx, tIdx) => state.userCheckedStates[`${currentDay.value}_${unref(mfa)}_${bIdx}_${tIdx}`] || 'pending';
+const getTaskTextClass = (mfa, bIdx, tIdx) => {
+  const s = getTaskCheckedState(mfa, bIdx, tIdx);
+  if (s === 'done') return 'line-through text-grau-400';
+  if (s === 'failed') return 'line-through text-red-500';
+  if (s === 'skipped') return 'line-through text-grau-400';
+  return 'text-grau-700';
+};
+const getTaskContainerClass = (mfa, bIdx, tIdx) => {
+  const s = getTaskCheckedState(mfa, bIdx, tIdx);
+  if (s === 'done') return 'bg-emerald-50 border-emerald-200 opacity-80';
+  if (s === 'failed') return 'bg-red-50 border-red-200 opacity-90';
+  if (s === 'skipped') return 'bg-grau-50 border-grau-200 opacity-80';
+  return 'bg-white border-gold-300 shadow-xs ring-1 ring-gold-200/50';
+};
+
+const getTaskNote = (mfa, bIdx, tIdx) => state.taskNotes[`${currentDay.value}_${unref(mfa)}_${bIdx}_${tIdx}`] || "";
+const navigateBlock = (dir) => {
+  const { schedule } = getMfaActiveScheduleAndFunction(activeMfa.value);
+  let idx = activeBlockIndex.value + dir;
+  if (idx >= 0 && idx < schedule.length) activeBlockIndex.value = idx;
+};
+
+const getPhaseBadgeText = (mfa, bIdx) => {
+  const resolvedMfa = unref(mfa);
+  const key = `${currentDay.value}_${resolvedMfa}_${bIdx}`;
+  if (state.phaseStates[key]?.stop) return "Erledigt";
+  
+  const block = getMfaActiveScheduleAndFunction(resolvedMfa).schedule[bIdx];
+  if (block?.time?.includes(' - ')) {
+    const [sh, sm] = block.time.split(' - ')[0].split(':').map(Number);
+    if (!isNaN(sh) && !isNaN(sm)) {
+      if (currentTimeMinutes.value >= (sh * 60 + sm)) return "Aktiv";
+    }
+  }
+
+  if (state.phaseStates[key]?.start) return "Aktiv";
+  return "Wartet";
+};
+
+const getActivePhaseTimer = (mfa, bIdx) => {
+  try {
+    const resolvedMfa = unref(mfa);
+    if (getPhaseBadgeText(resolvedMfa, bIdx) !== 'Aktiv') return null;
+
+    const block = getMfaActiveScheduleAndFunction(resolvedMfa).schedule[bIdx];
+    if (!block?.time?.includes(' - ')) return null;
+
+    const parts = block.time.split(' - ');
+    const [sh, sm] = parts[0].split(':').map(Number);
+    const [eh, em] = parts[1].split(':').map(Number);
+
+    if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return null;
+
+    const curMin = currentTimeMinutes.value;
+    const curSec = realTime.value.getSeconds();
+    const nowSecs = curMin * 60 + curSec;
+
+    const startSecs = (sh * 60 + sm) * 60;
+    const endSecs = (eh * 60 + em) * 60;
+
+    let isOvertime = false;
+    let displaySecs = 0;
+
+    if (nowSecs > endSecs) {
+      isOvertime = true;
+      displaySecs = nowSecs - endSecs;
+    } else {
+      isOvertime = false;
+      displaySecs = Math.max(0, nowSecs - startSecs);
+    }
+
+    const m = Math.floor(displaySecs / 60);
+    const s = displaySecs % 60;
+
+    return {
+      text: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} Min`,
+      isOvertime
+    };
+  } catch (e) { return null; }
+};
+
+const getPhaseBadgeClass = (mfa, bIdx) => {
+  const status = getPhaseBadgeText(mfa, bIdx);
+  if (status === 'Erledigt') return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+  if (status === 'Aktiv') return 'bg-gold-100 text-gold-800 border-gold-300 shadow-lg ring-2 ring-gold-300/30';
+  return 'bg-grau-100 text-grau-500 border-grau-200';
+};
+
+// ============================================================================
+// 6. ADMIN & MODALS
+// ============================================================================
+
+const toggleAllowedRole = (mfa, role) => {
+  if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {};
+  state.allowedRoles[mfa][role] = state.allowedRoles[mfa][role] === false ? true : false;
+  saveState();
+};
+
+const toggleWeeklyPresence = (mfa, day) => {
+  if (!state.weeklyAttendance[mfa]) state.weeklyAttendance[mfa] = {};
+  state.weeklyAttendance[mfa][day] = state.weeklyAttendance[mfa][day] === false ? true : false;
+  saveState();
+};
+
+const toggleEarlyFeierabend = (mfa) => {
+  if (!state.earlyFeierabend) state.earlyFeierabend = {};
+  state.earlyFeierabend[mfa] = !state.earlyFeierabend[mfa];
+  saveState();
+  addToast(state.earlyFeierabend[mfa] ? `⏱️ Schicht von ${mfa} dauerhaft auf 12 Uhr verkürzt!` : `🟢 Schicht von ${mfa} wieder normal lang.`);
+};
+
+const isAllowedRoleConflict = (mfa, role) => state.allowedRoles[unref(mfa)]?.[role] === false;
+
+const addEmployee = () => {
+  if (!newEmp.id || !newEmp.firstName) return addToast("⚠️ Kürzel & Vorname erforderlich!");
+  const upperId = newEmp.id.toUpperCase();
+  if (state.employeeData[upperId]) return addToast("⚠️ Dieses Kürzel existiert bereits!");
+
+  state.employeeData[upperId] = { firstName: newEmp.firstName, lastName: newEmp.lastName, role: newEmp.role, password: newEmp.password || "Pass123!" };
+  state.allowedRoles[upperId] = {};
+  Object.keys(state.customizableSchedules).forEach(r => state.allowedRoles[upperId][r] = true);
+  state.weeklyAttendance[upperId] = { Mo: true, Di: true, Mi: true, Do: true, Fr: true };
+
+  newEmp.id = ""; newEmp.firstName = ""; newEmp.lastName = ""; newEmp.role = "mfa"; newEmp.password = "";
+  saveState(); addToast("Mitarbeiter angelegt!");
+};
+
+const updateEmployee = (oldId) => {
+  const item = state.employeeData[oldId];
+  const newId = (item.tempId || oldId).toUpperCase();
+  if (!item.firstName) return addToast("⚠️ Vorname darf nicht leer sein!");
+  if (newId !== oldId) {
+    if (state.employeeData[newId]) return addToast("⚠️ Kürzel vergeben!");
+    state.employeeData[newId] = { ...item }; delete state.employeeData[oldId];
+    state.allowedRoles[newId] = state.allowedRoles[oldId] || {}; delete state.allowedRoles[oldId];
+    state.weeklyAttendance[newId] = state.weeklyAttendance[oldId] || { Mo: true, Di: true, Mi: true, Do: true, Fr: true }; delete state.weeklyAttendance[oldId];
+    Object.keys(state.functionAssignments).forEach(r => { if (state.functionAssignments[r] === oldId) state.functionAssignments[r] = newId; });
+    if (activeMfa.value === oldId) activeMfa.value = newId;
+  }
+  saveState(); addToast("Mitarbeiter aktualisiert!");
+};
+
+const deleteEmployee = (id) => {
+  confirmModal.title = "Mitarbeiter löschen?"; confirmModal.text = `Möchten Sie ${id} löschen?`;
+  confirmModal.onConfirm = () => {
+    delete state.employeeData[id]; delete state.allowedRoles[id]; delete state.weeklyAttendance[id];
+    Object.keys(state.functionAssignments).forEach(r => { if (state.functionAssignments[r] === id) state.functionAssignments[r] = "Frei"; });
+    if (activeMfa.value === id) activeMfa.value = realMfas.value[0] || Object.keys(state.employeeData)[0];
+    confirmModal.show = false; saveState(); addToast("Mitarbeiter gelöscht!");
+  };
+  confirmModal.show = true;
+};
+
+const addRoom = () => {
+  if (!newRoom.name || !newRoom.emoji) return addToast("⚠️ Name und Icon erforderlich!");
+  if (state.roomsConfig[newRoom.name]) return addToast("⚠️ Raum existiert!");
+  state.roomsConfig[newRoom.name] = { color: "bg-grau-100 text-grau-800 border-grau-300", badge: "bg-grau-600 text-white", emoji: newRoom.emoji };
+  newRoom.name = ""; newRoom.emoji = "📍"; saveState(); addToast("Raum hinzugefügt!");
+};
+
+const deleteRoom = (name) => {
+  if (Object.keys(state.roomsConfig).length <= 1) return addToast("⚠️ Ein Raum muss bleiben!");
+  delete state.roomsConfig[name]; saveState(); addToast("Raum gelöscht!");
+};
+
+const triggerResetProgress = () => {
+  confirmModal.title = "Daten zurücksetzen?"; confirmModal.text = "Alle Tagesfortschritte löschen?";
+  confirmModal.onConfirm = () => {
+    state.userCheckedStates = {}; state.taskTimestamps = {}; state.taskDelays = {}; state.failedTasks = {}; state.customTasks = {}; state.phaseStates = {}; state.taskNotes = {};
+    confirmModal.show = false; saveState(); addToast("Dienstplan zurückgesetzt!");
+  };
+  confirmModal.show = true;
+};
+
+const rotateFunctions = () => {
+  const roles = Object.keys(state.functionAssignments);
+  const currentMfas = roles.map(r => state.functionAssignments[r] || "Frei");
+  let shiftAmount = 1, validShiftFound = false, shifted = [];
+  while(shiftAmount < currentMfas.length && !validShiftFound) {
+     shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
+     if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[roles[idx]] !== false)) validShiftFound = true;
+     else shiftAmount++;
+  }
+  if (validShiftFound) { roles.forEach((r, i) => state.functionAssignments[r] = shifted[i]); saveState(); addToast("Rotiert!"); }
+  else addToast("⚠️ Keine konfliktfreie Rotation möglich!");
+};
+
+const addPhase = () => {
+  if (!newPhase.time || !newPhase.firstTask) return addToast("⚠️ Felder ausfüllen!");
+  if (!state.customizableSchedules[adminSelectedFunction.value]) state.customizableSchedules[adminSelectedFunction.value] = [];
+  state.customizableSchedules[adminSelectedFunction.value].push({ time: newPhase.time.trim(), room: newPhase.room || "Labor", tasks: [newPhase.firstTask.trim()] });
+  newPhase.time = ""; newPhase.firstTask = ""; saveState(); addToast("Zeitraum hinzugefügt!");
+};
+
+const deletePhase = (bIdx) => {
+  const sched = state.customizableSchedules[adminSelectedFunction.value];
+  if (sched && sched.length <= 1) return addToast("⚠️ Ein Zeitraum muss bleiben!");
+  sched.splice(bIdx, 1); saveState();
+};
+
+const addStandardTask = (bIdx) => {
+  const task = newStandardTasks[bIdx]?.trim(); if (!task) return;
+  if (!state.customizableSchedules[adminSelectedFunction.value][bIdx].tasks) state.customizableSchedules[adminSelectedFunction.value][bIdx].tasks = [];
+  state.customizableSchedules[adminSelectedFunction.value][bIdx].tasks.push(task); newStandardTasks[bIdx] = ""; saveState();
+};
+
+const deleteStandardTask = (bIdx, tIdx) => { state.customizableSchedules[adminSelectedFunction.value]?.[bIdx]?.tasks?.splice(tIdx, 1); saveState(); };
+const startInlineEdit = (bIdx, tIdx, val) => { editingTaskKey.value = `${bIdx}_${tIdx}`; editingTaskValue.value = val; };
+const saveInlineTask = (bIdx, tIdx) => {
+  if (editingTaskValue.value.trim()) state.customizableSchedules[adminSelectedFunction.value][bIdx].tasks[tIdx] = editingTaskValue.value.trim();
+  editingTaskKey.value = null; saveState();
+};
+
+const triggerRenameRole = () => { renameRoleModal.value = adminSelectedFunction.value; renameRoleModal.show = true; };
+const saveRenameRole = () => {
+  const oldR = adminSelectedFunction.value, newR = renameRoleModal.value.trim();
+  if (!newR || oldR === newR) { renameRoleModal.show = false; return; }
+  if (state.customizableSchedules[newR]) return addToast("⚠️ Rolle existiert!");
+  state.customizableSchedules[newR] = state.customizableSchedules[oldR]; delete state.customizableSchedules[oldR];
+  if (state.functionAssignments[oldR] !== undefined) { state.functionAssignments[newR] = state.functionAssignments[oldR]; delete state.functionAssignments[oldR]; }
+  realMfas.value.forEach(m => { if (state.allowedRoles[m]?.[oldR] !== undefined) { state.allowedRoles[m][newR] = state.allowedRoles[m][oldR]; delete state.allowedRoles[m][oldR]; } });
+  adminSelectedFunction.value = newR; renameRoleModal.show = false; saveState();
+};
+
+const deleteRole = () => {
+  const oldR = adminSelectedFunction.value;
+  if (Object.keys(state.customizableSchedules).length <= 1) return addToast("⚠️ Letzte Rolle bleibt!");
+  confirmModal.title = "Dienstrolle löschen?"; confirmModal.text = `Rolle ${oldR} löschen?`;
+  confirmModal.onConfirm = () => {
+    delete state.customizableSchedules[oldR]; delete state.functionAssignments[oldR];
+    adminSelectedFunction.value = Object.keys(state.customizableSchedules)[0];
+    confirmModal.show = false; saveState(); addToast("Gelöscht!");
+  };
+  confirmModal.show = true;
+};
+
+const addNewRole = () => {
+  const name = newRoleName.value.trim(); if (!name) return addToast("⚠️ Name eingeben!");
+  if (state.customizableSchedules[name]) return addToast("⚠️ Existiert bereits!");
+  state.customizableSchedules[name] = [{ time: "08:00 - 09:00", room: "Labor", tasks: ["Neue Aufgabe"] }];
+  state.functionAssignments[name] = "Frei";
+  realMfas.value.forEach(mfa => { if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {}; state.allowedRoles[mfa][name] = true; });
+  adminSelectedFunction.value = name; newRoleName.value = ""; saveState(); addToast("Erstellt!");
+};
+
+const openNoteEditor = (mfa, bIdx, tIdx, taskName) => {
+  noteModal.uid = `${currentDay.value}_${unref(mfa)}_${bIdx}_${tIdx}`; noteModal.taskName = taskName;
+  noteModal.value = state.taskNotes[noteModal.uid] || ""; noteModal.show = true;
+};
+const saveTaskNote = () => { if (noteModal.value.trim()) state.taskNotes[noteModal.uid] = noteModal.value.trim(); else delete state.taskNotes[noteModal.uid]; noteModal.show = false; saveState(); };
+const deleteTaskNote = () => { delete state.taskNotes[noteModal.uid]; noteModal.show = false; saveState(); };
+const addCustomTask = () => {
+  const targetMfa = isAdminActive.value ? newCustomTask.recipient : activeMfa.value;
+  const key = `${currentDay.value}||${targetMfa}||${newCustomTask.time}`;
+  if (!state.customTasks[key]) state.customTasks[key] = [];
+  state.customTasks[key].push(`⚡ ${newCustomTask.task.trim()}`);
+  newCustomTask.task = ""; saveState(); addToast("Eingetragen!");
+};
+const sendQuickTask = (mfa) => {
+  const resolvedMfa = unref(mfa), cur = getMfaCurrentStatus(resolvedMfa);
+  if (cur.blockIndex === -1) return;
+  const block = getMfaActiveScheduleAndFunction(resolvedMfa).schedule[cur.blockIndex];
+  if (block && quickTasks[resolvedMfa]?.trim()) {
+    const key = `${currentDay.value}||${resolvedMfa}||${block.time}`;
+    if (!state.customTasks[key]) state.customTasks[key] = [];
+    state.customTasks[key].push(`⚡ ${quickTasks[resolvedMfa].trim()}`);
+    quickTasks[resolvedMfa] = ""; saveState(); addToast("Gesendet!");
+  }
+};
+
+const getDayName = (dayNum) => new Date(selectedReportMonth.value.split('-')[0], parseInt(selectedReportMonth.value.split('-')[1]) - 1, dayNum).toLocaleDateString('de-DE', { weekday: 'short' });
+const openReport = () => { reportModalOpen.value = true; };
+const printReport = () => { window.print(); };
+const getArchiveStats = (dayNum, mfa) => state.dailyArchive[`${selectedReportMonth.value}-${String(dayNum).padStart(2, '0')}`]?.[unref(mfa)] || null;
+const getArchiveStatsColor = (dayNum, mfa) => {
+  const stats = getArchiveStats(dayNum, unref(mfa)); if (!stats) return '';
+  const pct = Math.round((stats.done / stats.total) * 100);
+  return pct === 100 ? 'text-emerald-600' : (pct > 50 ? 'text-gold-600' : 'text-red-600');
+};
+
+const getRoomEmoji = (room) => state.roomsConfig[room]?.emoji || "📍";
+const getRoomBadgeStyle = (room) => state.roomsConfig[room]?.color || "bg-grau-100 text-grau-600";
+const isEmployeeActive = (mfa) => getMfaCurrentStatus(unref(mfa)).room !== "Feierabend" && getMfaCurrentStatus(unref(mfa)).room !== "Freier Tag";
+const getEmployeeButtonClass = (mfa) => {
+  const resolvedMfa = unref(mfa), isSel = resolvedMfa === unref(activeMfa), isFree = isEmployeeFreeToday(resolvedMfa), isAdmin = state.employeeData[resolvedMfa]?.role === 'admin';
+  if (isSel) return isAdmin ? 'bg-gradient-to-br from-gold-400 to-gold-600 text-grau-900 border-gold-300 ring-2 ring-gold-300/50 shadow-md transform scale-105' : 'bg-white text-grau-900 border-transparent ring-2 ring-white/30 shadow-md transform scale-105';
+  return isFree ? 'bg-grau-800 border-grau-700 text-grau-500 opacity-60 hover:bg-grau-700' : 'bg-grau-800 border-grau-600 text-grau-300 hover:bg-grau-700 hover:text-white';
+};
+const setActiveMfa = (mfa) => { activeMfa.value = mfa; activeBlockIndex.value = 0; activeView.value = state.employeeData[mfa]?.role === 'admin' ? 'admin_radar' : 'phase'; };
+
+const rotationProjections = computed(() => {
+  try {
+      const output = [], months = ["JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"], d = new Date();
+      let currentMock = { ...state.functionAssignments };
+      for (let i = 1; i <= 3; i++) {
+        const fDate = new Date(d.getFullYear(), d.getMonth() + i, 1), roles = Object.keys(currentMock), currentMfas = roles.map(r => currentMock[r] || "Frei");
+        let shiftAmount = 1, validShiftFound = false, shifted = [];
+        while(shiftAmount < currentMfas.length && !validShiftFound) {
+           shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
+           if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[roles[idx]] !== false)) validShiftFound = true;
+           else shiftAmount++;
+        }
+        if (validShiftFound) roles.forEach((r, idx) => { currentMock[r] = shifted[idx]; });
+        output.push({ month: months[fDate.getMonth()], assignments: { ...currentMock } });
+      }
+      return output;
+  } catch(e) { return []; }
+});
+
+// ============================================================================
+// 7. DAS COMPOSABLE
+// ============================================================================
+
+export function useAblaufState() {
+  if (!isSetupComplete) {
+    isSetupComplete = true;
+    onMounted(() => {
+      try {
+        const local = localStorage.getItem('mfa_v62_vue_states');
+        if (local) {
+            const parsed = JSON.parse(local);
+            if (parsed && typeof parsed === 'object') Object.keys(parsed).forEach(k => { if (state[k] !== undefined) state[k] = parsed[k]; });
+        }
+      } catch (e) {}
+
+      enforceSystemTemplates(); 
+
+      try {
+        socket = io(`http://${window.location.hostname}:3000`);
+        socket.on('connect', () => { syncStatusText.value = "Live"; syncStatusDotClass.value = "bg-emerald-400 animate-pulse"; syncActive = true; });
+        socket.on('state-update', (srv) => { 
+          if (srv && typeof srv === 'object') {
+            Object.keys(srv).forEach(k => { if (state[k] !== undefined) state[k] = srv[k]; });
+            enforceSystemTemplates(); 
+          }
+        });
+        socket.on('disconnect', () => { syncStatusText.value = "Getrennt"; syncStatusDotClass.value = "bg-red-500"; syncActive = false; });
+      } catch (err) {}
+
+      clockInterval = setInterval(() => {
+        realTime.value = new Date();
+        const now = new Date(), dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        if (state.lastResetDate && state.lastResetDate !== dateStr) {
+          state.userCheckedStates = {}; state.taskTimestamps = {}; state.taskDelays = {}; state.failedTasks = {}; state.customTasks = {}; state.phaseStates = {}; state.taskNotes = {}; state.lastResetDate = dateStr; saveState();
+        }
+      }, 1000);
+    });
+
+    onBeforeUnmount(() => { if (clockInterval) clearInterval(clockInterval); if (socket) socket.disconnect(); });
+
+    watch([currentTimeMinutes, currentDay], () => {
+      if (!activeMfa.value || isAdminActive.value) return; 
+      try {
+          const { schedule } = getMfaActiveScheduleAndFunction(activeMfa.value);
+          const curMin = currentTimeMinutes.value, curSecs = isTestMode.value ? (curMin * 60) + realTime.value.getSeconds() : Math.floor(Date.now() / 1000);
+          let overtimeFound = false;
+          schedule.forEach((phase, idx) => {
+            const pState = state.phaseStates[`${currentDay.value}_${activeMfa.value}_${idx}`] || {};
+            if (!pState.stop && phase.room !== "Feierabend" && phase?.tasks?.length > 0 && phase?.time?.includes(' - ')) {
+              const [eh, em] = phase.time.split(' - ')[1].split(':').map(Number);
+              if (curMin >= (eh * 60 + em)) overtimeFound = true;
+            }
+          });
+          if (overtimeFound && (curSecs - lastOvertimeBeep >= 30)) { playSound('overtime'); lastOvertimeBeep = curSecs; }
+      } catch(e) {}
+    });
+  }
+
+  return {
+    state, activeMfa, activeBlockIndex, activeView, isTestMode, simulatedDay, simulatedTime, realTime,
+    adminSelectedFunction, toasts, reportModalOpen, selectedReportMonth, newEmp, newPhase, newStandardTasks, editingTaskKey,
+    editingTaskValue, quickTasks, newCustomTask, newRoleName, confirmModal, noteModal, renameRoleModal, exportCodeModal,
+    failModal, triggerFailTask, saveFailTask, getMfaRadarStatus, // <-- EXPORT DER NEUEN LOGIK
+    syncStatusText, syncStatusDotClass, roomsConfig: computed(() => state.roomsConfig), newRoom,
+    
+    isLoggedIn, login, logout, sortedEmployeeList, realMfas, isAdminActive, currentDay, formattedRealTime,
+    currentTimeMinutes, daysInCurrentMonth, currentMonthName, rotationProjections,
+    monthlyKPIs, monthlyProblemTasks, monthlyTimeDrainers, monthlyNotes,
+    
+    removeToast, setActiveMfa, navigateBlock, getRoomEmoji, getRoomBadgeStyle, getEmployeeButtonClass,
+    addEmployee, updateEmployee, deleteEmployee, triggerResetProgress, rotateFunctions, generateSchedulesCode, copyExportCode,
+    toggleAllowedRole, toggleWeeklyPresence, toggleEarlyFeierabend, addPhase, deletePhase, addStandardTask, deleteStandardTask,
+    startInlineEdit, saveInlineTask, triggerRenameRole, saveRenameRole, deleteRole, addNewRole, isAllowedRoleConflict,
+    addRoom, deleteRoom, openNoteEditor, saveTaskNote, deleteTaskNote, addCustomTask, sendQuickTask,
+    
+    getTaskCheckedState, toggleTaskChecked, getTaskTextClass, getTaskContainerClass, getTaskNote,
+    getTaskTimestamp, getTaskDelay, getPhaseOverdue, 
+    
+    openReport, printReport, getDayName, getArchiveStats, getArchiveStatsColor,
+    getEmployeeFullName, getEmployeeSubRole, isEmployeeFreeToday, getMfaActiveScheduleAndFunction, 
+    getActiveBlock, getMfaCurrentStatus, isEmployeeActive, getMfaCompletionStats,
+    getPhaseBadgeText, getPhaseBadgeClass, getActivePhaseTimer, saveState
+  };
+}
+
+
+// ============================================================
+// DATEI: src/constants/rooms.js
+// ============================================================
+
+// src/constants/rooms.js
+export const roomsConfig = {
+  "Labor": { color: "bg-emerald-50 text-emerald-800 border-emerald-200", badge: "bg-emerald-600 text-white", emoji: "🧪" },
+  "Anmeldung 1": { color: "bg-blue-50 text-blue-800 border-blue-200", badge: "bg-blue-600 text-white", emoji: "🛎️" },
+  "Anmeldung 2": { color: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200", badge: "bg-fuchsia-600 text-white", emoji: "🖥️" },
+  "Büro": { color: "bg-amber-50 text-amber-800 border-amber-200", badge: "bg-amber-500 text-slate-900", emoji: "📂" },
+  "Hausbesuch (Unterwegs)": { color: "bg-grau-100 text-grau-800 border-grau-300", badge: "bg-grau-600 text-white", emoji: "🚗" },
+  "Pause": { color: "bg-red-50 text-red-800 border-red-200", badge: "bg-red-500 text-white", emoji: "☕" },
+  "Feierabend": { color: "bg-grau-100 text-grau-400 border-grau-200", badge: "bg-grau-500 text-white", emoji: "🎉" },
+  "Freier Tag": { color: "bg-gold-50 text-gold-800 border-gold-200", badge: "bg-gold-300 text-grau-900", emoji: "🏖️" }
+};
+
+
+// ============================================================
+// DATEI: src/constants/useAblaufState.js
+// ============================================================
+
+// src/composables/useAblaufState.js
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, unref } from 'vue';
+import { initializeApp } from "firebase/app";
+import { getAuth, signInWithCustomToken, signInAnonymously } from "firebase/auth";
+import { getFirestore, doc, setDoc, onSnapshot } from "firebase/firestore";
+
+// Wir definieren den globalen State außerhalb der Funktion, 
+// damit er über alle Komponenten hinweg synchron bleibt ("Global State Share")
+const state = reactive({
+  practiceName: "Praxis Rodriguez",
+  employeeData: { /* ... Ihre MFA-Stammdaten ... */ },
+  functionAssignments: { "Labor": "HS", "Anmeldung": "CS", "Büro": "MC", "Springer": "MT" },
+  allowedRoles: { /* ... */ },
+  weeklyAttendance: { /* ... */ },
+  customizableSchedules: { /* ... */ },
+  userCheckedStates: {},
+  taskNotes: {},
+  customTasks: {},
+  phaseStates: {},
+  dailyArchive: {},
+  lastResetDate: ""
+});
+
+const activeMfa = ref("MC");
+const activeBlockIndex = ref(0);
+const activeView = ref("phase");
+const toasts = ref([]);
+
+export function useAblaufState() {
+  
+  // Alle reaktiven Hilfsmethoden hier hinein (getMfaCompletionStats, toggleTaskChecked, etc.)
+  const toggleTaskChecked = (mfa, bIdx, tIdx, targetState) => {
+    // ... Logik aus alter App.vue ...
+    saveState();
+  };
+
+  const saveState = async () => {
+    // ... Speichern in LocalStorage oder Firebase ...
+  };
+
+  return {
+    state,
+    activeMfa,
+    activeBlockIndex,
+    activeView,
+    toasts,
+    toggleTaskChecked,
+    saveState
+    // ... alle weiteren Methoden exportieren ...
+  };
+}
+
+
+// ============================================================
+// DATEI: src/dienstplanDefaults.js
+// ============================================================
+
+// Hier legst du einmalig die Werkseinstellungen für deine Dienstplanung fest.
+
+export const defaultFunctionAssignments = { 
+  "Springer": "HS", 
+  "MFA Labor": "MT", 
+  "MFA Büro": "CS", 
+  "MFA Anmeldung": "MC" 
+};
+
+export const defaultAllowedRoles = {
+  "MC": { "Springer": false, "MFA Labor": true, "MFA Büro": true, "MFA Anmeldung": true },
+  "CS": { "Springer": true, "MFA Labor": true, "MFA Büro": true, "MFA Anmeldung": true },
+  "HS": { "Springer": true, "MFA Labor": true, "MFA Büro": true, "MFA Anmeldung": true },
+  "MT": { "Springer": true, "MFA Labor": true, "MFA Büro": true, "MFA Anmeldung": true },
+  "ADMIN": {}
+};
+
+export const defaultWeeklyAttendance = {
+  "MC": { "Mo": true, "Di": false, "Mi": true, "Do": true, "Fr": true },
+  "CS": { "Mo": true, "Di": true, "Mi": true, "Do": false, "Fr": true },
+  "HS": { "Mo": true, "Di": true, "Mi": true, "Do": true, "Fr": false },
+  "MT": { "Mo": true, "Di": true, "Mi": false, "Do": true, "Fr": true },
+  "ADMIN": { "Mo": true, "Di": true, "Mi": true, "Do": true, "Fr": true }
+};
+
+
+// ============================================================
+// DATEI: src/employeeDefaults.js
+// ============================================================
+
+export const defaultEmployees = {
+  MC: { firstName: "Marta", lastName: "Cander", role: "mfa", password: "Tusia1983!" },
+  CS: { firstName: "Carolin", lastName: "Schulz", role: "mfa", password: "Juni" },
+  HS: { firstName: "Helga", lastName: "Steinert", role: "mfa", password: "Toto1988" },
+  MT: { firstName: "Michaela", lastName: "Taschek-Walther", role: "mfa", password: "Hase2026!" },
+  DRA: { firstName: "David", lastName: "Rodriguez Alonso", role: "admin", password: "MeisteraltDammneu22!", tempId: "Admin" }
+};
+
+
+// ============================================================
+// DATEI: src/main.js
+// ============================================================
+
+import { createApp } from 'vue'
+import App from './App.vue'
+import './assets/main.css'
+
+createApp(App).mount('#app')
+
+
+// ============================================================
+// DATEI: src/rollenDefaults.js
+// ============================================================
+
+// Hier legst du einmalig die Werkseinstellungen für alle Arbeitsabläufe fest.
+// Das ist der unzerstörbare Standard, falls die Datenbank je gelöscht wird.
+
+export const defaultSchedules = {
+  "MFA Labor": [
+    {
+      "time": "08:00 - 08:15",
+      "room": "Labor",
+      "tasks": [
+        "Tagesansicht im Kalender anschauen",
+        "Online-Terminanfragen beantworten",
+        "Ablagen für Blutentnahme vorbereiten",
+        "Medizintechnik anschalten"
+      ]
+    },
+    {
+      "time": "08:15 - 08:50",
+      "room": "Labor",
+      "tasks": [
+        "Blutentnahmen",
+        "Zentrifugieren",
+        "IGeL nachmelden falls vorhanden"
+      ]
+    },
+    {
+      "time": "08:50 - 09:30",
+      "room": "Labor",
+      "tasks": [
+        "Funktion"
+      ]
+    },
+    {
+      "time": "09:30 - 09:45",
+      "room": "Pause",
+      "tasks": [
+        "10 Min Pause"
+      ]
+    },
+    {
+      "time": "09:45 - 10:00",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Für Anmeldung (Pause) einspringen",
+        "Patienten empfangen",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "10:00 - 10:15",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Rest Blutentnahmen & Funktion",
+        "Telefon freischalten und Anrufe annehmen",
+        "Patienten aufrufen & Check-Ups prüfen",
+        "Nur aufstehen wenn Check-Ups nötig"
+      ]
+    },
+    {
+      "time": "10:15 - 11:00",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Patienten aufrufen & Check-Ups prüfen",
+        "Nur aufstehen wenn Check-Ups nötig",
+        "T2med 'Nacharbeiten', Blutentnahme und Funktion",
+        "Doccelerate 'MFA Eingang'"
+      ]
+    },
+    {
+      "time": "11:00 - 12:00",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Patienten aufrufen & Check-Ups prüfen",
+        "Nur aufstehen wenn Check-Ups nötig",
+        "T2med 'Nacharbeiten', Blutentnahme und Funktion",
+        "Doccelerate 'MFA Eingang'"
+      ]
+    },
+    {
+      "time": "12:00 - 12:30",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "T2med 'Nacharbeiten'",
+        "Laboraufträge für morgen & Hausbesuche",
+        "Checkliste Anmeldung",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "12:30 - 13:00",
+      "room": "Labor",
+      "tasks": [
+        "T2med 'Nacharbeiten'",
+        "Laboraufträge für morgen & Hausbesuche",
+        "Labor aufräumen",
+        "Kühlschranktemperatur dokumentieren",
+        "Desinfizieren und lüften",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    }
+  ],
+  "MFA Anmeldung": [
+    {
+      "time": "08:00 - 08:15",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Doccelerate 'MFA Eingang'",
+        "T2med 'To-Do MFAs dringlich'"
+      ]
+    },
+    {
+      "time": "08:15 - 09:00",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Patienten empfangen",
+        "T2med 'To-Do MFAs dringlich'",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "09:00 - 09:45",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Patienten empfangen",
+        "T2med 'To-Do MFAs dringlich'",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "09:45 - 10:00",
+      "room": "Pause",
+      "tasks": [
+        "10 Min Pause"
+      ]
+    },
+    {
+      "time": "10:00 - 11:00",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Patienten empfangen",
+        "T2med 'To-Do MFAs dringlich'",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "11:00 - 12:00",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Patienten empfangen",
+        "T2med 'To-Do MFAs dringlich'",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "12:00 - 12:30",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Patienten empfangen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Doccelerate 'MFA Eingang'",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    },
+    {
+      "time": "12:30 - 13:00",
+      "room": "Anmeldung 1",
+      "tasks": [
+        "Post holen und bearbeiten",
+        "Arbeitsplätze und Anmeldung aufräumen",
+        "Patmed Rezepte abarbeiten",
+        "Rezeptetelefon abarbeiten",
+        "Doccelerate 'MFA VO/AU'"
+      ]
+    }
+  ],
+  "MFA Büro": [
+    {
+      "time": "08:00 - 08:15",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Ablage 'dringlich' Anmeldung",
+        "Terminanfragen von Doccelerate gleich zurückrufen",
+        "Falls nicht erreicht: in T2med 'To-Do MFAs dringlich'"
+      ]
+    },
+    {
+      "time": "08:15 - 09:00",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Patienten empfangen",
+        "Ablage 'dringlich' Anmeldung",
+        "Terminanfragen von Doccelerate gleich zurückrufen",
+        "Falls nicht erreicht: in T2med 'To-Do MFAs dringlich'",
+        "T2med 'To-Do MFAs wenig Zeit'"
+      ]
+    },
+    {
+      "time": "09:00 - 09:30",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Online-Terminanfragen beantworten"
+      ]
+    },
+    {
+      "time": "09:30 - 10:00",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Online-Terminanfragen beantworten",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "10:00 - 10:15",
+      "room": "Pause",
+      "tasks": [
+        "10 Min Pause"
+      ]
+    },
+    {
+      "time": "10:15 - 11:00",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Online-Terminanfragen beantworten",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "11:00 - 12:00",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Online-Terminanfragen beantworten",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "12:00 - 12:30",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "Abrechnung HZV",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "12:30 - 13:00",
+      "room": "Büro",
+      "tasks": [
+        "Abrechnung HZV",
+        "Doccelerate 'MFA To-Do'",
+        "Ablage 'dringlich' Anmeldung"
+      ]
+    }
+  ],
+  "Springer": [
+    {
+      "time": "08:00 - 08:15",
+      "room": "Springer",
+      "tasks": [
+        "Schubladen der Behandlungszimmer auffüllen",
+        "Drucker und Büroartikel der Anmeldung auffüllen",
+        "Drucker und Büroartikel des Labors auffüllen"
+      ]
+    },
+    {
+      "time": "08:15 - 09:00",
+      "room": "Büro",
+      "tasks": [
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "T2med 'To-Do MFAs hat Zeit'",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "09:00 - 09:30",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Ablage \"dringlich\" Anmeldung",
+        "Kombinierte Suche \"DMP ausfüllen\" abarbeiten",
+        "Kombinierte Suche \"Vorsorge möglich\" anrufen"
+      ]
+    },
+    {
+      "time": "09:30 - 10:00",
+      "room": "Anmeldung 2",
+      "tasks": [
+        "Ablage \"dringlich\" Anmeldung",
+        "Kombinierte Suche \"DMP ausfüllen\" abarbeiten",
+        "Kombinierte Suche \"Vorsorge möglich\" anrufen"
+      ]
+    },
+    {
+      "time": "10:00 - 10:15",
+      "room": "Pause",
+      "tasks": [
+        "10 Min Pause"
+      ]
+    },
+    {
+      "time": "10:15 - 12:00",
+      "room": "Hausbesuch (Unterwegs)",
+      "tasks": [
+        "Hausbesuchstasche & Tablet einpacken",
+        "\"Start Hausbesuch\" abhaken",
+        "Hausbesuch durchführen",
+        "Dokumentation",
+        "Aufgaben falls nötig nacharbeiten",
+        "Hausbesuchstasche & Tablet fertigmachen für nächsten Hausbesuch"
+      ]
+    },
+    {
+      "time": "12:00 - 13:00",
+      "room": "Feierabend",
+      "tasks": [
+        "Überstunden abarbeiten"
+      ]
+    }
+  ],
+  "Sonderzeit MC (13-14 Uhr)": [
+    {
+      "time": "13:00 - 14:00",
+      "room": "Büro",
+      "tasks": [
+        "Rezeptetelefon abhören",
+        "e-Arztbriefe in Vertretungszeit",
+        "T2med 'To-Do MFAs hat Zeit'",
+        "Doccelerate 'MFA To-Do'",
+        "Schreddern"
+      ]
+    }
+  ],
+  "Donnerstag Büro (12-13 Uhr)": [
+    {
+      "time": "12:00 - 12:30",
+      "room": "Büro",
+      "tasks": [
+        "Telefon annehmen",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    },
+    {
+      "time": "12:30 - 13:00",
+      "room": "Büro",
+      "tasks": [
+        "Ablage 'dringlich' Anmeldung",
+        "T2med 'To-Do MFAs wenig Zeit'",
+        "Doccelerate 'MFA To-Do'"
+      ]
+    }
+  ]
+};
+
+
