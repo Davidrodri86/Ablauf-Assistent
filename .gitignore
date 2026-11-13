@@ -1,0 +1,92 @@
+# ============================================================
+# DATEI: .gitignore (ABLAUF-ASSISTENT)
+# ============================================================
+
+# Abhängigkeiten und Build-Dateien
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment- und Konfigurationsdateien
+.env
+.env.*
+!.env.example
+
+# Editor- und System-Dateien
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ============================================================
+# SENSIBLE PRAXIS-DATEN & ATOMARE SPEICHERUNG (NIEMALS IN GIT!)
+# ============================================================
+# Lokale Praxis-Datenbanken & temporäre Schreibdateien
+praxis_db.json
+praxis_db.json.tmp
+praxis_db.json.bak
+praxis_datenbank.json
+*.backup.json
+*.json.bak
+
+# Automatisches rollierendes 14-Tage Praxis-Backup
+backups/
+
+# Temporäre Cache- & Recovery-Dateien
+*.tmp
+*.temp
+
+# ============================================================
+# LIZENZ-SYSTEM, KRYPTOGRAFIE & BUCHFÜHRUNG (STRIKT GEHEIM!)
+# ============================================================
+# Offline-Lizenzdatei auf dem Ziel-Server und ihr Backup-Tresor
+.system_config.json
+.system_config.json.bak
+
+# Private/Public Key-Dateien des Entwicklers
+admin_keys.json
+*.key
+*.pem
+
+# Buchführungs-Datenbank über alle Kunden & ausgestellte Lizenzen
+license_registry.json
+
+# Export-Ordner für generierte Kunden-Lizenzen
+ausgestellte_lizenzen/
+
+# Lizenz-Generatoren & Verwaltungs-GUIs (bleiben ausschließlich auf deinem Laptop)
+generateLicense.js
+license_manager.js
+license_gui_server.js
+start_license_gui.bat
+build_release.js
+BUILD_RELEASE_PACKAGE.bat
+
+# Release-Ordner & erzeugte Kunden-ZIPs
+release_output/
+release-output/
+*.zip
+
+# ============================================================
+# LOKALE TEXT-DUMPS & PROMPT-BUNDLES
+# ============================================================
+gesamt_code.txt
+gesamter_code.txt
+bundleForAI.js
+*.txt
