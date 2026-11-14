@@ -1016,11 +1016,19 @@ const getEmployeeSubRole = (mfa) => {
 // Zerlegt lange Dienstrollen-Strings in saubere Einzel-Chips (ohne Duplikate)
 const formatRoleChips = (roleStr) => {
   if (!roleStr) return [];
-  const parts = String(roleStr)
-    .split('/')
-    .map(p => p.trim().replace(/->/g, '→'))
-    .filter(Boolean);
-  return [...new Set(parts)];
+  const normalized = String(roleStr).replace(/->/g, '→');
+  const parts = normalized.split(/\s*\/\s*|\s+(?=\((?:ab|bis|übernimmt)\b)/i);
+  const result = [];
+  parts.forEach(raw => {
+    let p = raw.trim();
+    if (p.startsWith('(') && p.endsWith(')') && p.indexOf('(', 1) === -1) {
+      p = p.slice(1, -1).trim();
+    }
+    if (p && !result.includes(p)) {
+      result.push(p);
+    }
+  });
+  return result;
 };
 
 const isEmployeeFreeToday = (mfa) => {

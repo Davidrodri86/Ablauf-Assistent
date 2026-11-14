@@ -4,7 +4,7 @@
 
 <script setup>
 import confetti from 'canvas-confetti';
-import { computed, watch, ref } from 'vue';
+import { watch, ref } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
 
 const {
@@ -73,17 +73,7 @@ const parseTaskDisplay = (rawTask) => {
   return { title, badges };
 };
 
-// Motivations-Sprüche basierend auf dem Fortschritt
-const progressQuote = computed(() => {
-  if (!activeMfa.value) return "";
-  const pct = getMfaCompletionStats(activeMfa.value)?.percent || 0;
-  if (pct === 100) return "Tagesziel erreicht! 🏆";
-  if (pct >= 80) return "Endspurt! Fast geschafft 🔥";
-  if (pct >= 50) return "Bergfest! Hälfte geschafft 💪";
-  return "Packen wir's an! 🚀";
-});
-
-// Konfetti-Auslöser
+// Konfetti-Auslöser bei 100 % Tagesfortschritt
 watch(() => getMfaCompletionStats(activeMfa.value)?.percent, (newVal) => {
   if (newVal === 100 && activeMfa.value && !isAdminActive.value && !isPracticeClosedToday.value.closed) {
     if (!state.hasSeenConfettiToday[activeMfa.value]) {
@@ -297,55 +287,32 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
     <!-- MFA BEREICH -->
     <div v-if="!isAdminActive" class="w-full animate-fade-in">
-      <!-- KOMPAKTE TAB- & TAGESFORTSCHRITTS-LEISTE -->
-      <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 bg-white p-2 rounded-2xl mb-4 border border-slate-200 shadow-xs">
-        <div class="flex flex-col sm:flex-row gap-2 flex-grow">
-          <button
-            type="button"
-            @click.prevent="activeView = 'phase'"
-            :class="activeView === 'phase' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-            class="flex-1 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>⏱️</span> <span>Aktives Zeitfenster</span>
-          </button>
-          <button
-            type="button"
-            @click.prevent="activeView = 'master'"
-            :class="activeView === 'master' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-            class="flex-1 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>📋</span> <span>Tagesübersicht</span>
-          </button>
-          <button
-            type="button"
-            @click.prevent="activeView = 'schedule'"
-            :class="activeView === 'schedule' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-            class="flex-1 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>🗓️</span> <span>Dienstplan</span>
-          </button>
-        </div>
-
-        <!-- TAGESFORTSCHRITT DIREKT IM BLICK -->
-        <div
-          v-if="!isPracticeClosedToday.closed && !isEmployeeFreeToday(activeMfa)"
-          class="flex items-center gap-3 px-3.5 py-2 bg-slate-50 rounded-xl border border-slate-200 shrink-0"
-          :title="progressQuote"
+      <!-- SAUBERE TAB-NAVIGATION AUF VOLLER BREITE DER LINKEN SPALTE -->
+      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-4 border border-slate-200 shadow-xs">
+        <button
+          type="button"
+          @click.prevent="activeView = 'phase'"
+          :class="activeView === 'phase' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
         >
-          <div class="flex flex-col min-w-[115px]">
-            <div class="flex justify-between items-center text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">
-              <span>Heute</span>
-              <span class="text-slate-800">{{ getMfaCompletionStats(activeMfa)?.done || 0 }}/{{ getMfaCompletionStats(activeMfa)?.total || 0 }} ({{ getMfaCompletionStats(activeMfa)?.percent || 0 }}%)</span>
-            </div>
-            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-              <div
-                class="h-full rounded-full transition-all duration-500"
-                :class="getMfaCompletionStats(activeMfa)?.percent === 100 ? 'bg-emerald-500' : 'bg-sky-600'"
-                :style="{ width: (getMfaCompletionStats(activeMfa)?.percent || 0) + '%' }"
-              ></div>
-            </div>
-          </div>
-        </div>
+          <span>⏱️</span> <span>Aktives Zeitfenster</span>
+        </button>
+        <button
+          type="button"
+          @click.prevent="activeView = 'master'"
+          :class="activeView === 'master' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>📋</span> <span>Tagesübersicht</span>
+        </button>
+        <button
+          type="button"
+          @click.prevent="activeView = 'schedule'"
+          :class="activeView === 'schedule' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>🗓️</span> <span>Dienstplan</span>
+        </button>
       </div>
 
       <!-- TAB 1: Aktives Zeitfenster -->
