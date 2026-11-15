@@ -10,8 +10,6 @@ const {
   state,
   loggedInUser,
   activeMfa,
-  isCurrentAdminViewingMfa,
-  returnToAdmin,
   realMfas,
   currentDay,
   formattedRealTime,
@@ -40,9 +38,9 @@ const adminId = computed(() => {
 const getHeaderBtnClass = (mfaKey) => {
   const isSelected = activeMfa.value === mfaKey;
   if (isSelected) {
-    return 'bg-sky-600 text-white font-black shadow-sm border-sky-700 ring-2 ring-sky-200';
+    return 'bg-sky-600 text-white font-black shadow-xs border-sky-700';
   }
-  return 'bg-white hover:bg-slate-100 text-slate-700 font-bold border-slate-300 shadow-2xs';
+  return 'bg-white hover:bg-slate-100 text-slate-700 font-bold border-slate-200/80';
 };
 
 const toggleSimulation = () => {
@@ -59,13 +57,12 @@ const resetToRealTime = () => {
 
 <template>
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs print:hidden">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col gap-2">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
       
-      <!-- OBERE ZEILE: LOGO, BENUTZER-STATUS & UHRZEIT -->
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        
+      <!-- LINKS: LOGO, PRAXISNAME & KOMPAKTE ADMIN/MFA-SCHALTLEISTE IN EINER ZEILE -->
+      <div class="flex items-center gap-3 sm:gap-4 flex-wrap sm:flex-nowrap min-w-0">
         <!-- LOGO & PRAXISNAME -->
-        <div class="flex items-center gap-3 cursor-pointer" @click="isUserAdmin ? setActiveMfa(adminId) : null">
+        <div class="flex items-center gap-3 cursor-pointer shrink-0" @click="isUserAdmin ? setActiveMfa(adminId) : null">
           <div class="w-10 h-10 rounded-2xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center text-xl shadow-inner">
             🗂️
           </div>
@@ -75,95 +72,77 @@ const resetToRealTime = () => {
           </div>
         </div>
 
-        <!-- MITTE: ANGEMELDETER BENUTZER & ABMELDEN -->
-        <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 px-3.5 py-1.5 rounded-2xl shadow-2xs">
-          <div class="flex flex-col text-left">
-            <span class="text-[9px] font-black uppercase tracking-wider text-slate-400">Angemeldet als:</span>
-            <span class="text-xs sm:text-sm font-black text-slate-800">
-              {{ getEmployeeFullName(loggedInUser || activeMfa) }}
-              <span v-if="isUserAdmin" class="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 ml-1">Admin</span>
-            </span>
-          </div>
-
-          <button
-            type="button"
-            @click.prevent="logout"
-            class="ml-2 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            title="Sitzung beenden"
-          >
-            <span>🚪</span> <span class="hidden sm:inline">Abmelden</span>
-          </button>
-        </div>
-
-        <!-- RECHTS: PRAXIS-ZEIT & SIMULATION -->
-        <div class="flex items-center gap-3">
-          <div
-            @click="showSimModal = true"
-            class="px-3.5 py-1.5 rounded-2xl text-right shadow-2xs cursor-pointer transition-all border group select-none"
-            :class="isTestMode ? 'bg-amber-50 border-amber-300 hover:bg-amber-100 ring-2 ring-amber-200' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300'"
-            title="Klicken, um Tag und Uhrzeit zu simulieren"
-          >
-            <div class="flex items-center justify-end gap-1.5">
-              <span v-if="isTestMode" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-              <span class="text-[9px] font-black uppercase tracking-wider block" :class="isTestMode ? 'text-amber-800 font-extrabold' : 'text-slate-400'">
-                {{ isTestMode ? '🧪 Simulation aktiv' : 'Praxis-Zeit (Echtzeit)' }}
-              </span>
-              <span class="text-[11px] text-slate-400 group-hover:text-slate-700 transition-colors">⚙️</span>
-            </div>
-            <span class="text-xs sm:text-sm font-mono font-black tracking-wide" :class="isTestMode ? 'text-amber-950 font-black' : 'text-slate-800'">
-              {{ currentDay }}, {{ isTestMode ? simulatedTime : formattedRealTime }} Uhr
-            </span>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- UNTERE ZEILE: KOMPAKTE ADMIN-MITARBEITER-SCHALTLEISTE INKL. INSPEKTIONS-RÜCKKEHR -->
-      <div v-if="isUserAdmin" class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 overflow-x-auto">
-        
-        <div class="flex items-center gap-2">
+        <!-- KOMPAKTE ADMIN- & MFA-ANSICHTS-LEISTE (DIREKT IN DER ERSTEN ZEILE) -->
+        <div
+          v-if="isUserAdmin"
+          class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1 rounded-2xl shadow-2xs overflow-x-auto"
+        >
           <button
             type="button"
             @click.prevent="setActiveMfa(adminId)"
-            class="px-3 py-1 rounded-xl text-xs font-black transition border flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
-            :class="activeMfa === adminId ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-200' : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center gap-1.5 cursor-pointer shrink-0"
+            :class="activeMfa === adminId ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'"
+            title="Zur Admin-Zentrale wechseln"
           >
-            <span>🛡️</span> Admin-Zentrale
+            <span>🛡️</span> <span>Admin-Zentrale</span>
           </button>
 
-          <span class="text-slate-300 font-bold">|</span>
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden sm:inline">MFA-Ansicht prüfen:</span>
+          <span class="text-slate-300 font-bold px-0.5 select-none">|</span>
 
           <button
             v-for="mfa in realMfas"
             :key="mfa"
             type="button"
             @click.prevent="setActiveMfa(mfa)"
-            class="px-2.5 py-1 rounded-xl text-xs border transition cursor-pointer shrink-0 flex items-center gap-1"
+            class="px-2.5 py-1.5 rounded-xl text-xs border transition cursor-pointer shrink-0 flex items-center gap-1"
             :class="getHeaderBtnClass(mfa)"
-            :title="getEmployeeFullName(mfa)"
+            :title="`MFA-Ansicht prüfen: ${getEmployeeFullName(mfa)}`"
           >
-            <span>👤</span> {{ mfa }}
+            <span>👤</span> <span>{{ mfa }}</span>
           </button>
         </div>
+      </div>
 
-        <!-- KOMPAKTER INSPEKTIONS-HINWEIS & DIREKTE RÜCKKEHR -->
-        <div
-          v-if="isCurrentAdminViewingMfa"
-          class="flex items-center gap-2 bg-indigo-950 text-white pl-3 pr-1.5 py-1 rounded-xl border border-indigo-500/40 shrink-0 shadow-xs"
-        >
-          <span class="text-[11px] font-bold text-indigo-200 hidden md:inline">
-            👁️ Prüfe: <strong class="text-white">{{ getEmployeeFullName(activeMfa) }}</strong>
-          </span>
+      <!-- RECHTS: ANGEMELDETER BENUTZER, ABMELDEN & PRAXIS-ZEIT -->
+      <div class="flex items-center gap-2.5 sm:gap-3 ml-auto shrink-0">
+        <!-- BENUTZER & ABMELDEN -->
+        <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-2xl shadow-2xs">
+          <div class="flex flex-col text-left">
+            <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 leading-none">Angemeldet als:</span>
+            <span class="text-xs sm:text-sm font-black text-slate-800 mt-0.5 whitespace-nowrap">
+              {{ getEmployeeFullName(loggedInUser || activeMfa) }}
+              <span v-if="isUserAdmin" class="text-[10px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200 ml-1">Admin</span>
+            </span>
+          </div>
+
           <button
             type="button"
-            @click.prevent="returnToAdmin"
-            class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
+            @click.prevent="logout"
+            class="ml-1 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
+            title="Sitzung beenden"
           >
-            <span>🛡️</span> Zurück zum Admin
+            <span>🚪</span> <span class="hidden sm:inline">Abmelden</span>
           </button>
         </div>
 
+        <!-- PRAXIS-ZEIT & SIMULATION -->
+        <div
+          @click="showSimModal = true"
+          class="px-3.5 py-1.5 rounded-2xl text-right shadow-2xs cursor-pointer transition-all border group select-none shrink-0"
+          :class="isTestMode ? 'bg-amber-50 border-amber-300 hover:bg-amber-100 ring-2 ring-amber-200' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300'"
+          title="Klicken, um Tag und Uhrzeit zu simulieren"
+        >
+          <div class="flex items-center justify-end gap-1.5">
+            <span v-if="isTestMode" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span class="text-[9px] font-black uppercase tracking-wider block leading-none" :class="isTestMode ? 'text-amber-800 font-extrabold' : 'text-slate-400'">
+              {{ isTestMode ? '🧪 Simulation aktiv' : 'Praxis-Zeit (Echtzeit)' }}
+            </span>
+            <span class="text-[11px] text-slate-400 group-hover:text-slate-700 transition-colors leading-none">⚙️</span>
+          </div>
+          <span class="text-xs sm:text-sm font-mono font-black tracking-wide block mt-0.5 whitespace-nowrap" :class="isTestMode ? 'text-amber-950 font-black' : 'text-slate-800'">
+            {{ currentDay }}, {{ isTestMode ? simulatedTime : formattedRealTime }} Uhr
+          </span>
+        </div>
       </div>
 
     </div>
