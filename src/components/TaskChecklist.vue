@@ -37,7 +37,6 @@ const {
   toggleTaskChecked,
   openNoteEditor,
   addCustomTask,
-  rotationProjections,
   failModal,
   triggerFailTask,
   saveFailTask,
@@ -47,7 +46,6 @@ const {
   currentMotivation
 } = useAblaufState();
 
-// Zerlegt Aufgaben-Präfixe sauber in Badges + sauberen Aufgabentitel
 const parseTaskDisplay = (rawTask) => {
   let title = String(rawTask || '');
   const badges = [];
@@ -73,7 +71,6 @@ const parseTaskDisplay = (rawTask) => {
   return { title, badges };
 };
 
-// Konfetti-Auslöser bei 100 % Tagesfortschritt
 watch(() => getMfaCompletionStats(activeMfa.value)?.percent, (newVal) => {
   if (newVal === 100 && activeMfa.value && !isAdminActive.value && !isPracticeClosedToday.value.closed) {
     if (!state.hasSeenConfettiToday[activeMfa.value]) {
@@ -90,7 +87,6 @@ watch(() => getMfaCompletionStats(activeMfa.value)?.percent, (newVal) => {
   }
 });
 
-// Schwebende Punkte (+1)
 const floatingPoints = ref([]);
 const triggerFloatingPoint = (event) => {
   const x = event?.clientX || window.innerWidth / 2;
@@ -112,6 +108,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
 <template>
   <div class="flex flex-col gap-4 w-full animate-fade-in relative max-w-5xl mx-auto">
+
     <!-- PRAXIS GESCHLOSSEN BANNER -->
     <div v-if="isPracticeClosedToday.closed" class="bg-sky-50 text-sky-900 p-6 rounded-2xl shadow-sm flex items-center justify-between flex-wrap gap-4 border-2 border-sky-300">
       <div class="flex items-center gap-4">
@@ -123,70 +120,63 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
       </div>
     </div>
 
-    <!-- ADMIN BEREICH -->
-    <div v-if="isAdminActive" class="bg-white rounded-3xl shadow-md border border-slate-200 p-6 sm:p-8 w-full animate-fade-in overflow-hidden">
-      <div class="flex flex-col sm:flex-row gap-3 bg-slate-100 p-2 rounded-2xl mb-8 border border-slate-200">
+    <!-- 1. ADMIN BEREICH -->
+    <div v-if="isAdminActive" class="w-full animate-fade-in">
+      
+      <!-- SCHLANKER UMSCHALTER (Gleiche Höhe wie MFA-Tab-Leiste) -->
+      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-6 border border-slate-200 shadow-xs max-w-md ml-auto">
         <button
           type="button"
           @click.prevent="activeView = 'admin_radar'"
-          :class="activeView === 'admin_radar' ? 'bg-sky-600 text-white shadow-md border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-200 hover:text-slate-900'"
-          class="flex-1 py-3.5 px-4 rounded-xl text-sm font-black transition-all border flex items-center justify-center gap-2"
+          :class="activeView === 'admin_radar' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span>📡</span> Live-Team-Monitor
+          <span>📡</span> <span>Live-Team-Monitor</span>
         </button>
         <button
           type="button"
           @click.prevent="activeView = 'admin_settings'"
-          :class="activeView === 'admin_settings' ? 'bg-sky-600 text-white shadow-md border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-200 hover:text-slate-900'"
-          class="flex-1 py-3.5 px-4 rounded-xl text-sm font-black transition-all border flex items-center justify-center gap-2"
+          :class="activeView === 'admin_settings' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
+          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span>⚙️</span> Verwaltung & Auswertung
+          <span>⚙️</span> <span>Verwaltung & Auswertung</span>
         </button>
       </div>
 
       <!-- TAB 1: Live-Monitor & Spontane Aufgaben -->
-      <div v-if="activeView === 'admin_radar'" class="flex flex-col gap-8 animate-fade-in">
-        <div class="flex items-center justify-between pb-4 border-b-2 border-slate-100">
-          <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-sm">
-              📡
-            </div>
-            <div>
-              <h2 class="text-xl font-black tracking-tight text-slate-800">Live-Team-Monitor</h2>
-              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-widest mt-1">Praxisweite Übersicht</p>
+      <div v-if="activeView === 'admin_radar'" class="flex flex-col gap-6 animate-fade-in">
+        
+        <!-- HERO-CARD: PRAXIS-STEUERUNG & ÜBERSICHT -->
+        <div class="bg-slate-900 rounded-3xl p-6 sm:p-7 shadow-md border border-slate-800 text-white relative overflow-hidden flex flex-col xl:flex-row gap-6 justify-between xl:items-center">
+          <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
+          <div class="pl-2 space-y-3">
+            <h2 class="text-2xl sm:text-3xl font-black tracking-tight leading-none text-white">Praxis-Steuerung & Übersicht</h2>
+            <div class="flex items-center gap-3">
+              <span class="text-[11px] text-emerald-300 font-black uppercase tracking-widest flex items-center gap-1.5 bg-emerald-500/20 px-3 py-1 rounded-lg border border-emerald-400/30">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> {{ realMfas.length }} MFAs aktiv
+              </span>
             </div>
           </div>
-        </div>
-
-        <!-- Spontane Aufgaben funken -->
-        <div class="p-6 rounded-2xl bg-slate-800 border border-slate-700 shadow-md text-white">
-          <h3 class="text-sm font-black text-emerald-400 uppercase tracking-widest mb-5 flex items-center gap-2">
-            <span>⚡</span> Spontane Einzeltask funken
-          </h3>
-          <form @submit.prevent="addCustomTask" class="flex flex-col xl:flex-row gap-4 xl:items-end">
-            <div class="w-full xl:w-48 shrink-0">
-              <label class="block text-[11px] font-bold text-slate-400 uppercase mb-2 tracking-wider">Mitarbeiterin:</label>
-              <select v-model="newCustomTask.recipient" class="text-sm bg-slate-700 border border-slate-600 rounded-xl px-4 py-3 outline-none w-full font-bold text-white focus:ring-2 focus:ring-emerald-500 shadow-sm cursor-pointer">
-                <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
-              </select>
+          
+          <!-- Spontane Aufgaben funken (direkt in Hero Card integriert) -->
+          <form @submit.prevent="addCustomTask" class="bg-slate-800/80 p-3 rounded-2xl border border-slate-700/80 flex flex-col sm:flex-row gap-3 w-full xl:w-auto shrink-0 shadow-inner">
+            <div class="flex items-center gap-2 px-2 text-slate-300">
+              <span class="text-lg">⚡</span><span class="text-[11px] font-black uppercase tracking-widest hidden sm:inline">Spontan-Task funken</span>
             </div>
-            <div class="w-full xl:w-56 shrink-0">
-              <label class="block text-[11px] font-bold text-slate-400 uppercase mb-2 tracking-wider">Zeitfenster:</label>
-              <select v-model="newCustomTask.time" class="text-sm bg-slate-700 border border-slate-600 rounded-xl px-4 py-3 outline-none w-full font-semibold text-white focus:ring-2 focus:ring-emerald-500 shadow-sm cursor-pointer">
-                <option v-for="phase in getMfaActiveScheduleAndFunction(newCustomTask.recipient)?.schedule || []" :key="phase?.time || Math.random()" :value="phase?.time">{{ phase?.time || 'Unbekannt' }}</option>
-              </select>
-            </div>
-            <div class="flex-grow w-full">
-              <label class="block text-[11px] font-bold text-slate-400 uppercase mb-2 tracking-wider">Aufgabe:</label>
-              <input type="text" v-model="newCustomTask.task" placeholder="Z. B. Bitte kurz Behandlungszimmer 3 unterstützen..." required class="w-full text-sm font-semibold text-slate-900 px-4 py-3 rounded-xl border-2 border-transparent outline-none bg-white focus:border-emerald-500 shadow-sm transition placeholder:text-slate-400" />
-            </div>
-            <button type="submit" class="w-full xl:w-auto bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-black py-3 px-8 rounded-xl shadow-lg shrink-0 transition transform hover:-translate-y-0.5 flex items-center justify-center">
+            <select v-model="newCustomTask.recipient" class="text-xs bg-slate-700 border border-slate-600 rounded-xl px-3 py-2.5 outline-none font-bold text-white focus:border-emerald-500 cursor-pointer w-full sm:w-32">
+              <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
+            </select>
+            <select v-model="newCustomTask.time" class="text-xs bg-slate-700 border border-slate-600 rounded-xl px-3 py-2.5 outline-none font-bold text-white focus:border-emerald-500 cursor-pointer w-full sm:w-32">
+              <option v-for="phase in getMfaActiveScheduleAndFunction(newCustomTask.recipient)?.schedule || []" :key="phase?.time || Math.random()" :value="phase?.time">{{ phase?.time || 'Unbekannt' }}</option>
+            </select>
+            <input type="text" v-model="newCustomTask.task" placeholder="Z. B. Behandlungszimmer 3 unterstützen..." required class="text-xs font-semibold text-slate-900 px-3 py-2.5 rounded-xl outline-none bg-white focus:ring-2 focus:ring-emerald-500 w-full sm:w-64 placeholder:text-slate-400" />
+            <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black py-2.5 px-6 rounded-xl shadow-md transition cursor-pointer w-full sm:w-auto">
               Senden
             </button>
           </form>
         </div>
 
-        <!-- Radar Grid -->
+        <!-- Radar Grid (Live-Monitor Kacheln) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
           <div v-for="mfa in realMfas" :key="mfa" class="flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow relative group">
             <div
@@ -285,9 +275,9 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
       </div>
     </div>
 
-    <!-- MFA BEREICH -->
+
+    <!-- 2. MFA BEREICH (KOMPLETT UNVERÄNDERT) -->
     <div v-if="!isAdminActive" class="w-full animate-fade-in">
-      <!-- SAUBERE TAB-NAVIGATION AUF VOLLER BREITE DER LINKEN SPALTE -->
       <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-4 border border-slate-200 shadow-xs">
         <button
           type="button"
@@ -332,7 +322,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           <div class="bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 text-white relative overflow-hidden">
             <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pl-3">
-              <!-- LINKS: NAME & STRUKTURIERTE ROLLEN-CHIPS -->
               <div class="flex flex-col gap-2 w-full">
                 <p class="text-[10px] text-sky-400 font-black uppercase tracking-widest flex items-center gap-2">
                   <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span> Aktiver Dienstlauf
@@ -352,7 +341,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                 </div>
               </div>
 
-              <!-- RECHTS: ZEITFENSTER, BLOCK-FORTSCHRITT & DIREKTER WEITER-BUTTON -->
               <div class="flex flex-col gap-2.5 w-full lg:w-auto shrink-0">
                 <div class="flex items-center justify-between sm:justify-start gap-2.5 bg-slate-800/90 p-2 rounded-2xl border border-slate-700">
                   <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3.5 py-1.5 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600">
@@ -366,7 +354,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </span>
                 </div>
 
-                <!-- BLOCK-FORTSCHRITT -->
                 <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80">
                   <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
                     <span>Block-Fortschritt</span>
@@ -394,7 +381,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </div>
                 </div>
 
-                <!-- PROMINENTER WEITER-BUTTON BEI ABGESCHLOSSENEM BLOCK -->
                 <button
                   v-if="isActiveBlockCompleted && !isLastBlock"
                   type="button"
@@ -404,7 +390,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   <span>Nächstes Zeitfenster</span> <span class="text-lg leading-none">→</span>
                 </button>
 
-                <!-- LESBARE TIMER- & ÜBERFÄLLIGKEITS-ANZEIGE -->
                 <div
                   v-else-if="getActivePhaseTimer(activeMfa, activeBlockIndex)"
                   :class="getActivePhaseTimer(activeMfa, activeBlockIndex)?.isOvertime ? 'bg-rose-500 text-white animate-pulse border-rose-400' : 'bg-slate-800 text-slate-300 border-slate-700'"
@@ -439,14 +424,12 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
                 <!-- AUFGABEN-INHALT & EINDEUTIGES STATUS-ICON -->
                 <div class="flex-grow p-4 flex items-start sm:items-center gap-3.5 cursor-pointer" @click.prevent="handleDoneClick($event, activeMfa, activeBlockIndex, tIdx)">
-                  <!-- 1. Erledigt (Grüner Haken) -->
                   <div
                     v-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done'"
                     class="w-7 h-7 rounded-full bg-emerald-500 border-2 border-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
                   >
                     <span class="text-sm font-black">✓</span>
                   </div>
-                  <!-- 2. Durch Kollegin übernommen (Blauer Weiterleitungs-Pfeil) -->
                   <div
                     v-else-if="getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx)"
                     class="w-7 h-7 rounded-full bg-sky-600 border-2 border-sky-700 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
@@ -454,7 +437,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   >
                     <span class="text-sm font-black">↪</span>
                   </div>
-                  <!-- 3. Nicht geschafft (Korallenrotes X) -->
                   <div
                     v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed'"
                     class="w-7 h-7 rounded-full bg-rose-500 border-2 border-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
@@ -462,7 +444,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   >
                     <span class="text-xs font-black">✕</span>
                   </div>
-                  <!-- 4. Übersprungen (Schiefergraues Skip-Icon) -->
                   <div
                     v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped'"
                     class="w-7 h-7 rounded-full bg-slate-400 border-2 border-slate-500 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
@@ -470,7 +451,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   >
                     <span class="text-xs font-black">⏭</span>
                   </div>
-                  <!-- 5. Offen (Leerer Kreis) -->
                   <div
                     v-else
                     class="w-7 h-7 rounded-full bg-white border-2 border-slate-300 text-transparent group-hover:border-emerald-500 flex items-center justify-center flex-shrink-0 transition-colors shadow-2xs mt-0.5 sm:mt-0"
@@ -480,7 +460,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
                   <div class="flex flex-col gap-1">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <!-- STRUKTURIERTE BADGES (PRIO 1 / ÜBERNOMMEN / EXTRA) -->
                       <span
                         v-for="(badge, bIdx) in parseTaskDisplay(task).badges"
                         :key="bIdx"
@@ -527,7 +506,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </div>
                 </div>
 
-                <!-- KONTRASTSTARKE, FARBCODIERTE AKTIONS-BUTTONS -->
                 <div class="px-3.5 py-3 flex items-center justify-end gap-1.5 shrink-0 border-l border-slate-100 bg-slate-50/40">
                   <button
                     type="button"
@@ -561,7 +539,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
             </div>
           </div>
 
-          <!-- ERFOLGS-BANNER -->
           <div v-if="isActiveBlockCompleted" class="mt-4 animate-fade-in-up">
             <div class="bg-gradient-to-r from-emerald-400 to-teal-500 rounded-3xl p-1 shadow-lg">
               <div class="bg-white rounded-[22px] p-5 text-center border border-emerald-100">
