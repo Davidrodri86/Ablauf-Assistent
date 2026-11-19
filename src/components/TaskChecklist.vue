@@ -4,7 +4,7 @@
 
 <script setup>
 import confetti from 'canvas-confetti';
-import { watch, ref } from 'vue';
+import { watch, ref, nextTick } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
 
 const {
@@ -15,6 +15,11 @@ const {
   isAdminActive,
   realMfas,
   newCustomTask,
+  rotationViewYear,
+  rotationViewMonth,
+  rotationWeekOffset,
+  rotationMatrixData,
+  resetRotationViewToCurrent,
   getEmployeeFullName,
   getMfaActiveScheduleAndFunction,
   getMfaCompletionStats,
@@ -28,6 +33,7 @@ const {
   getTaskDelay,
   isEmployeeFreeToday,
   isPracticeClosedToday,
+  isMfaSickToday,
   getActiveBlock,
   getPhaseBadgeClass,
   getPhaseBadgeText,
@@ -37,7 +43,6 @@ const {
   toggleTaskChecked,
   openNoteEditor,
   addCustomTask,
-  rotationProjections,
   failModal,
   triggerFailTask,
   saveFailTask,
@@ -46,6 +51,47 @@ const {
   isLastBlock,
   currentMotivation
 } = useAblaufState();
+
+const mfaMatrixScrollRef = ref(null);
+const monthFullNames = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember"
+];
+
+const shiftMfaDailyMonth = (dir) => {
+  let m = rotationViewMonth.value + dir;
+  let y = rotationViewYear.value;
+  if (m < 0) {
+    m = 11;
+    y -= 1;
+  } else if (m > 11) {
+    m = 0;
+    y += 1;
+  }
+  rotationViewMonth.value = m;
+  rotationViewYear.value = y;
+};
+
+const scrollMfaMatrixToCurrent = async () => {
+  await nextTick();
+  const container = mfaMatrixScrollRef.value;
+  if (!container) return;
+  const activeCol = container.querySelector('[data-current-period="true"]');
+  if (activeCol) {
+    activeCol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+};
+
+const focusMfaCurrentPeriod = async () => {
+  resetRotationViewToCurrent();
+  await scrollMfaMatrixToCurrent();
+};
+
+watch(activeView, (val) => {
+  if (val === 'schedule') {
+    scrollMfaMatrixToCurrent();
+  }
+});
 
 // Verhindert weißen Bildschirm nach Login/Reload im Admin-Bereich
 watch(
@@ -292,6 +338,9 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                 <template v-if="isPracticeClosedToday.closed">
                   <div class="text-sm font-bold text-slate-500 italic py-4 text-center bg-slate-100 rounded-xl border border-dashed border-slate-300">Praxis geschlossen ({{ isPracticeClosedToday.reason }})</div>
                 </template>
+                <template v-else-if="getMfaRadarStatus(mfa)?.isSick">
+                  <div class="text-sm font-bold text-rose-600 italic py-4 text-center bg-rose-50 rounded-xl border border-dashed border-rose-200">Krankmeldung heute 🤒</div>
+                </template>
                 <template v-else-if="getMfaRadarStatus(mfa)?.isFree || isEmployeeFreeToday(mfa)">
                   <div class="text-sm font-bold text-slate-500 italic py-4 text-center bg-slate-100 rounded-xl border border-dashed border-slate-300">Genießt den freien Tag! 🌴</div>
                 </template>
@@ -391,6 +440,11 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           <span class="text-6xl drop-shadow-sm">🏖️</span>
           <h4 class="text-2xl font-black text-slate-800">Praxis heute geschlossen</h4>
           <p class="text-base font-semibold text-slate-500">Grund: {{ isPracticeClosedToday.reason }}</p>
+        </div>
+        <div v-else-if="isMfaSickToday(activeMfa)" class="bg-rose-50 border-2 border-dashed border-rose-200 p-10 rounded-3xl text-center space-y-3">
+          <span class="text-6xl drop-shadow-sm">🤒</span>
+          <h4 class="text-2xl font-black text-slate-800">Gute Besserung, {{ getEmployeeFullName(activeMfa) }}!</h4>
+          <p class="text-base font-semibold text-slate-500">Du bist für heute krankgemeldet – die Springerin übernimmt deine Aufgaben.</p>
         </div>
         <div v-else-if="isEmployeeFreeToday(activeMfa)" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
           <span class="text-6xl drop-shadow-sm">🌴</span>
@@ -659,6 +713,10 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           <h4 class="text-2xl font-black text-slate-800">Praxis heute geschlossen</h4>
           <p class="text-base font-semibold text-slate-500">Grund: {{ isPracticeClosedToday.reason }}</p>
         </div>
+        <div v-else-if="isMfaSickToday(activeMfa)" class="bg-rose-50 border-2 border-dashed border-rose-200 p-10 rounded-3xl text-center space-y-3">
+          <span class="text-6xl drop-shadow-sm">🤒</span>
+          <h4 class="text-2xl font-black text-slate-800">Krankmeldung heute</h4>
+        </div>
         <div v-else-if="isEmployeeFreeToday(activeMfa)" class="bg-slate-50 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
           <span class="text-6xl drop-shadow-sm">🌴</span>
           <h4 class="text-2xl font-black text-slate-800">Schönen freien Tag!</h4>
@@ -731,46 +789,224 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </div>
       </div>
 
-      <!-- TAB 3: Dienstplan -->
-      <div v-else-if="activeView === 'schedule'" class="animate-fade-in space-y-6">
-        <div v-if="!isPracticeClosedToday.closed && !isEmployeeFreeToday(activeMfa)" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 animate-fade-in w-full">
-          <div class="flex items-center gap-3 mb-6 pb-4 border-b-2 border-slate-100">
-            <div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-xl shadow-inner border border-sky-200">🗓️</div>
-            <div>
-              <h3 class="text-xl font-black text-slate-800 tracking-tight">Deine Dienstrollen-Vorschau</h3>
-              <p class="text-xs font-semibold text-slate-500 mt-0.5">Übersicht der vorausberechneten Rollenverteilung für die nächsten 3 Monate.</p>
+      <!-- TAB 3: Dienstplan (JAHRES- / WOCHEN- / TAGES-ROTATION MIT FOKUS AUF AKTUELL) -->
+      <div v-else-if="activeView === 'schedule'" class="animate-fade-in space-y-5">
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 animate-fade-in w-full">
+          <!-- KOPFZEILE MIT NAVIGATION -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center text-xl shadow-inner border border-sky-200 shrink-0">
+                🗓️
+              </div>
+              <div>
+                <h3 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight">
+                  <span v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'">
+                    Jahres-Dienstplan {{ rotationViewYear }} (Jan – Dez)
+                  </span>
+                  <span v-else-if="state.rotationFrequency === 'weekly'">
+                    Wochen-Dienstplan (KW-Übersicht)
+                  </span>
+                  <span v-else>
+                    Tages-Dienstplan ({{ monthFullNames[rotationViewMonth] }} {{ rotationViewYear }})
+                  </span>
+                </h3>
+                <p class="text-xs font-semibold text-slate-500 mt-0.5">
+                  Deine eigenen Einsätze sind blau hervorgehoben – der aktuelle Zeitraum steht im Fokus.
+                </p>
+              </div>
+            </div>
+
+            <!-- NAVIGATION FÜR MFAs -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                @click.prevent="focusMfaCurrentPeriod"
+                class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-black transition cursor-pointer flex items-center gap-1.5"
+              >
+                <span>📍</span> <span>Aktueller Zeitraum</span>
+              </button>
+
+              <!-- Monats- / Pausiert-Ansicht: Jahr -->
+              <div
+                v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'"
+                class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+              >
+                <button
+                  type="button"
+                  @click.prevent="rotationViewYear--"
+                  class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+                >
+                  ◀
+                </button>
+                <span class="px-3 text-xs font-black text-slate-800 font-mono">{{ rotationViewYear }}</span>
+                <button
+                  type="button"
+                  @click.prevent="rotationViewYear++"
+                  class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+                >
+                  ▶
+                </button>
+              </div>
+
+              <!-- Wochen-Ansicht: KW-Fenster -->
+              <div
+                v-else-if="state.rotationFrequency === 'weekly'"
+                class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+              >
+                <button
+                  type="button"
+                  @click.prevent="rotationWeekOffset -= 4"
+                  class="px-2.5 h-8 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center cursor-pointer"
+                >
+                  ◀ −4 KW
+                </button>
+                <span class="px-2.5 text-xs font-black text-slate-700">KW</span>
+                <button
+                  type="button"
+                  @click.prevent="rotationWeekOffset += 4"
+                  class="px-2.5 h-8 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center cursor-pointer"
+                >
+                  +4 KW ▶
+                </button>
+              </div>
+
+              <!-- Tages-Ansicht: Monat -->
+              <div
+                v-else
+                class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+              >
+                <button
+                  type="button"
+                  @click.prevent="shiftMfaDailyMonth(-1)"
+                  class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+                >
+                  ◀
+                </button>
+                <span class="px-3 text-xs font-black text-slate-800 whitespace-nowrap">
+                  {{ monthFullNames[rotationViewMonth] }} {{ rotationViewYear }}
+                </span>
+                <button
+                  type="button"
+                  @click.prevent="shiftMfaDailyMonth(1)"
+                  class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+                >
+                  ▶
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <div v-for="projection in rotationProjections" :key="projection.month" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div class="bg-slate-50 border-b border-slate-200 py-4 text-center">
-                <h4 class="text-xs font-black text-slate-600 uppercase tracking-widest">{{ projection.month }}</h4>
-              </div>
-              <div class="p-5 space-y-4 flex-grow">
-                <template v-for="(mfa, role) in projection.assignments" :key="role">
-                  <div
-                    v-if="state.rotatableRoles[role] !== false || mfa === activeMfa"
-                    class="flex justify-between items-center text-sm"
+          <!-- FOKUS-KACHEL FÜR DEN AKTUELLEN ZEITRAUM -->
+          <div
+            v-if="rotationMatrixData.columns.find(c => c.isCurrent)"
+            class="mb-5 p-4 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative overflow-hidden"
+          >
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-500"></div>
+            <div class="pl-2">
+              <span class="text-[10px] font-black uppercase tracking-widest text-sky-400 block">
+                Dein Einsatz im aktuellen Zeitraum ({{ rotationMatrixData.columns.find(c => c.isCurrent)?.label }})
+              </span>
+              <span class="text-base sm:text-lg font-black text-white mt-0.5 block">
+                {{
+                  rotationMatrixData.roles
+                    .filter(r => rotationMatrixData.columns.find(c => c.isCurrent)?.assignments[r] === activeMfa)
+                    .join(' · ') || 'Keine feste Rolle zugewiesen'
+                }}
+              </span>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-black shrink-0 self-start sm:self-center">
+              {{ activeMfa }} · {{ getEmployeeFullName(activeMfa) }}
+            </span>
+          </div>
+
+          <!-- JAHRES- / PERIODEN-MATRIX FÜR MFAs -->
+          <div ref="mfaMatrixScrollRef" class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full border-collapse text-left">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200">
+                  <th class="sticky left-0 z-20 bg-slate-50 px-4 py-3 text-[11px] font-black text-slate-500 uppercase tracking-widest border-r border-slate-200 min-w-[160px]">
+                    Dienstrolle
+                  </th>
+                  <th
+                    v-for="col in rotationMatrixData.columns"
+                    :key="'mfa_head_' + col.key"
+                    :data-current-period="col.isCurrent ? 'true' : 'false'"
+                    class="px-2 py-2.5 text-center border-r border-slate-100 last:border-r-0 min-w-[68px]"
+                    :class="col.isCurrent
+                      ? 'bg-sky-600 text-white'
+                      : col.isClosed
+                        ? 'bg-slate-100 text-slate-400'
+                        : col.isPast
+                          ? 'bg-slate-50/70 text-slate-400'
+                          : 'bg-slate-50 text-slate-700'"
                   >
-                    <span class="text-slate-600 font-bold truncate pr-3">{{ role }}</span>
-                    <span
-                      :class="mfa === activeMfa ? 'bg-sky-600 text-white shadow-md ring-4 ring-sky-100 scale-105 transform' : 'bg-slate-100 text-slate-700 border-slate-200'"
-                      class="px-3 py-1.5 rounded-xl border font-black shrink-0 text-center min-w-[48px] transition-all"
+                    <div class="text-xs font-black tracking-wide leading-tight">{{ col.label }}</div>
+                    <div
+                      class="text-[9px] font-bold mt-0.5 leading-none"
+                      :class="col.isCurrent ? 'text-sky-100' : 'text-slate-400'"
                     >
-                      {{ mfa }}
-                    </span>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </div>
-        </div>
+                      {{ col.isCurrent ? 'AKTUELL' : col.subLabel }}
+                    </div>
+                  </th>
+                </tr>
+              </thead>
 
-        <div v-else class="bg-slate-50 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
-          <span class="text-6xl drop-shadow-sm">🗓️</span>
-          <h4 class="text-2xl font-black text-slate-800">Dienstplan-Vorschau pausiert</h4>
-          <p class="text-base font-semibold text-slate-500">Am freien Tag oder an Schließtagen ist keine aktive Dienstvorschau erforderlich.</p>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="role in rotationMatrixData.roles"
+                  :key="'mfa_row_' + role"
+                  class="hover:bg-slate-50/60 transition-colors"
+                >
+                  <td class="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-black text-slate-800 truncate" :title="role">{{ role }}</span>
+                      <span
+                        v-if="state.rotatableRoles[role] === false"
+                        class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0"
+                      >
+                        Fix
+                      </span>
+                    </div>
+                  </td>
+
+                  <td
+                    v-for="col in rotationMatrixData.columns"
+                    :key="'mfa_cell_' + col.key + '_' + role"
+                    class="px-1.5 py-2 text-center border-r border-slate-100 last:border-r-0"
+                    :class="col.isCurrent
+                      ? 'bg-sky-50/80'
+                      : col.isClosed
+                        ? 'bg-slate-100/70'
+                        : col.isPast
+                          ? 'opacity-70'
+                          : ''"
+                  >
+                    <span v-if="col.isClosed" class="text-[10px] text-slate-400" :title="col.closedReason">🏖️</span>
+                    <span
+                      v-else
+                      class="inline-flex items-center justify-center min-w-[42px] px-2 py-1 rounded-lg text-xs font-black border transition-all"
+                      :class="col.assignments[role] === activeMfa
+                        ? (col.isCurrent
+                          ? 'bg-sky-600 text-white border-sky-700 shadow-sm ring-2 ring-sky-200 scale-105'
+                          : 'bg-sky-100 text-sky-900 border-sky-300')
+                        : 'bg-slate-100/80 text-slate-600 border-slate-200'"
+                    >
+                      {{ col.assignments[role] }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-500">
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded bg-sky-600 inline-block"></span> Dein Einsatz (aktueller Zeitraum)
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded bg-sky-100 border border-sky-300 inline-block"></span> Dein Einsatz (weitere Zeiträume)
+            </span>
+          </div>
         </div>
       </div>
     </div>

@@ -1,48 +1,232 @@
+<!-- ============================================================ -->
+<!-- DATEI: src/components/AdminSchedule.vue                      -->
+<!-- ============================================================ -->
+
 <script setup>
+import { ref, watch, nextTick, onMounted } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
 
 const {
   state,
   realMfas,
-  rotationProjections,
+  rotationViewYear,
+  rotationViewMonth,
+  rotationWeekOffset,
+  rotationMatrixData,
   isAllowedRoleConflict,
   toggleAllowedRole,
   toggleWeeklyPresence,
   saveState,
   rotateFunctions,
+  setRotationFrequency,
+  recalculateRotationFromCurrent,
   updateRotationOverride,
+  clearRotationOverride,
+  resetRotationViewToCurrent,
+  toggleSickToday,
+  isMfaSickToday,
+  getEmployeeFullName,
   isSpringerRole
 } = useAblaufState();
+
+const matrixScrollRef = ref(null);
+
+const monthFullNames = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember"
+];
+
+const shiftDailyMonth = (dir) => {
+  let m = rotationViewMonth.value + dir;
+  let y = rotationViewYear.value;
+  if (m < 0) {
+    m = 11;
+    y -= 1;
+  } else if (m > 11) {
+    m = 0;
+    y += 1;
+  }
+  rotationViewMonth.value = m;
+  rotationViewYear.value = y;
+};
+
+const scrollToCurrentColumn = async () => {
+  await nextTick();
+  const container = matrixScrollRef.value;
+  if (!container) return;
+  const activeCol = container.querySelector('[data-current-period="true"]');
+  if (activeCol) {
+    activeCol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+};
+
+const focusCurrentPeriod = async () => {
+  resetRotationViewToCurrent();
+  await scrollToCurrentColumn();
+};
+
+onMounted(() => {
+  scrollToCurrentColumn();
+});
+
+watch(() => state.rotationFrequency, () => {
+  scrollToCurrentColumn();
+});
 </script>
 
 <template>
-  <div class="space-y-10 animate-fade-in">
+  <div class="space-y-8 animate-fade-in">
     <!-- HEADER -->
-    <div class="flex items-center gap-4 mb-2 pb-2">
-      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl shadow-inner">
+    <div class="flex items-center gap-4 pb-2">
+      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center text-2xl shadow-inner shrink-0">
         📅
       </div>
       <div class="flex-grow">
-        <h3 class="text-xl font-black text-slate-800 tracking-tight">Dienstplanung & Zuweisung</h3>
-        <p class="text-sm font-medium text-slate-500 mt-0.5">Teile die MFAs in ihre Rollen ein und plane die Anwesenheiten.</p>
+        <h3 class="text-xl font-black text-slate-800 tracking-tight">Dienstplanung, Rotation & Jahresübersicht</h3>
+        <p class="text-sm font-medium text-slate-500 mt-0.5">Steuere den Rotations-Rhythmus, spontane Krankmeldungen und die Jahresplanung.</p>
       </div>
     </div>
 
-    <!-- 1. AKTUELLE DIENSTROLLEN ZUWEISEN -->
+    <!-- 1. ROTATIONS-RHYTHMUS & STEUERUNG -->
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
+      <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-500"></div>
+
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pl-2 mb-5">
+        <div>
+          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+            <span>⚙️</span> Rotations-Rhythmus & Modus
+          </h4>
+          <p class="text-xs font-medium text-slate-500 mt-1">
+            Lege fest, ob die Rollen monatlich, wöchentlich oder täglich wechseln – oder pausiere die Rotation für manuelle Einteilung.
+          </p>
+        </div>
+
+        <!-- 4 MODI ALS SEGMENTED PILL -->
+        <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0">
+          <button
+            type="button"
+            @click.prevent="setRotationFrequency('monthly')"
+            :class="state.rotationFrequency === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
+            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>🗓️</span> <span>Monatsweise</span>
+          </button>
+          <button
+            type="button"
+            @click.prevent="setRotationFrequency('weekly')"
+            :class="state.rotationFrequency === 'weekly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
+            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>📆</span> <span>Wochenweise</span>
+          </button>
+          <button
+            type="button"
+            @click.prevent="setRotationFrequency('daily')"
+            :class="state.rotationFrequency === 'daily' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
+            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>☀️</span> <span>Tagesweise</span>
+          </button>
+          <button
+            type="button"
+            @click.prevent="setRotationFrequency('paused')"
+            :class="state.rotationFrequency === 'paused' ? 'bg-amber-500 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
+            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>⏸️</span> <span>Pausiert / Manuell</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- HINWEIS BEI PAUSIERTER ROTATION -->
+      <div
+        v-if="state.rotationFrequency === 'paused'"
+        class="ml-2 mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2.5"
+      >
+        <span class="text-base">⏸️</span>
+        <span>Die automatische Rotation ist pausiert. Alle Rollen bleiben eingefroren, bis du sie manuell änderst oder die Rotation wieder aktivierst.</span>
+      </div>
+
+      <!-- TEILNEHMENDE ROLLEN AN DER ROTATION -->
+      <div class="pl-2 pt-4 border-t border-slate-100">
+        <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">
+          Teilnehmende Rollen an der Rotation (abgewählte Rollen bleiben fest besetzt):
+        </span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+          <label
+            v-for="(sched, role) in state.customizableSchedules"
+            :key="role"
+            class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer hover:bg-slate-100 transition-colors"
+          >
+            <input
+              type="checkbox"
+              v-model="state.rotatableRoles[role]"
+              @change="saveState"
+              class="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500 cursor-pointer"
+            >
+            <span class="text-xs font-bold text-slate-700 truncate" :title="role">{{ role }}</span>
+            <span v-if="isSpringerRole(role)" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 ml-auto shrink-0">Springer</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. AKTUELLE DIENSTROLLEN ZUWEISEN & SPONTANE KRANKMELDUNG (HEUTE) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-400"></div>
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pl-2">
+
+      <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-6 pl-2">
         <div>
-          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Aktuelle Zuweisung</h4>
-          <p class="text-xs text-slate-500 mt-1 font-medium">Wer übernimmt in diesem Monat welche Rolle?</p>
+          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Aktuelle Zuweisung & Tagesstatus</h4>
+          <p class="text-xs text-slate-500 mt-1 font-medium">Aktive Rollenverteilung und spontane Krankmeldungen für heute.</p>
         </div>
-        <button
-          type="button"
-          @click.prevent="rotateFunctions"
-          class="mt-3 sm:mt-0 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-4 py-2 rounded-xl text-xs font-black transition-colors shadow-sm flex items-center gap-2"
-        >
-          <span class="text-base leading-none">🔄</span> Dienstrollen rotieren
-        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            @click.prevent="rotateFunctions(false)"
+            class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3.5 py-2 rounded-xl text-xs font-black transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>🔄</span> <span>Jetzt 1 Schritt rotieren</span>
+          </button>
+          <button
+            type="button"
+            @click.prevent="recalculateRotationFromCurrent"
+            class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-black transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+            title="Übernimmt die aktuelle Zuweisung als neuen Startpunkt und berechnet alle Folgeperioden neu"
+          >
+            <span>✨</span> <span>Ab aktuellem Stand neu berechnen</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SPONTANE KRANKMELDUNG NUR FÜR HEUTE -->
+      <div class="ml-2 mb-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+            <span>🤒</span> Spontane Krankmeldung (nur heute)
+          </span>
+          <span class="text-[11px] font-medium text-slate-500 block mt-0.5">
+            Markierte MFAs gelten heute als krank (Springer übernimmt). Morgen läuft alles automatisch normal weiter.
+          </span>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button
+            v-for="mfa in realMfas"
+            :key="'sick_' + mfa"
+            type="button"
+            @click.prevent="toggleSickToday(mfa)"
+            :class="isMfaSickToday(mfa)
+              ? 'bg-rose-600 text-white border-rose-700 shadow-sm ring-2 ring-rose-200'
+              : 'bg-white hover:bg-rose-50 text-slate-700 border-slate-200 hover:border-rose-300'"
+            class="px-3 py-2 rounded-xl border text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
+            :title="getEmployeeFullName(mfa)"
+          >
+            <span>{{ isMfaSickToday(mfa) ? '🤒' : '👤' }}</span>
+            <span>{{ mfa }}</span>
+            <span v-if="isMfaSickToday(mfa)" class="text-[10px] uppercase tracking-wider bg-rose-800/60 px-1.5 py-0.5 rounded">Krank</span>
+          </button>
+        </div>
       </div>
 
       <!-- TEIL A: Rotierende Rollen -->
@@ -56,13 +240,18 @@ const {
           >
             <div class="flex items-center gap-2 truncate pr-2">
               <span class="text-sm font-bold text-slate-700 truncate">{{ role }}</span>
-              <!-- BADGE FÜR SPRINGER -->
               <span
                 v-if="isSpringerRole(role)"
                 class="text-[10px] font-black px-2 py-0.5 rounded bg-teal-100 text-teal-800 border border-teal-200 uppercase tracking-wider shrink-0"
                 title="Vertritt automatisch abwesende Kolleginnen"
               >
                 🔄 Springer
+              </span>
+              <span
+                v-if="isMfaSickToday(mfa)"
+                class="text-[10px] font-black px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 shrink-0"
+              >
+                🤒 krank
               </span>
             </div>
 
@@ -130,71 +319,229 @@ const {
       </div>
     </div>
 
-    <!-- 2. ROTATIONS-EINSTELLUNGEN -->
+    <!-- 3. JAHRES- & PERIODEN-MATRIX (JAN–DEZ / KW / TAGE) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
-      <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-400"></div>
-      <div class="mb-5 pl-2">
-        <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-          <span>🔄</span> Dienstrollen-Rotation
-        </h2>
-        <p class="text-xs font-medium text-slate-500 mt-1">Welche Rollen sollen am Monatsanfang (oder manuell) rotieren? Abgewählte Rollen bleiben statisch.</p>
-      </div>
+      <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-500"></div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pl-2">
-        <label
-          v-for="(sched, role) in state.customizableSchedules"
-          :key="role"
-          class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer hover:bg-slate-100 transition-colors"
-        >
-          <input
-            type="checkbox"
-            v-model="state.rotatableRoles[role]"
-            @change="saveState"
-            class="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500 cursor-pointer"
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pl-2 mb-5">
+        <div>
+          <h3 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+            <span>🔮</span>
+            <span v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'">
+              Jahres-Rotation {{ rotationViewYear }} (Januar – Dezember)
+            </span>
+            <span v-else-if="state.rotationFrequency === 'weekly'">
+              Wochen-Rotation (12-Wochen-Übersicht)
+            </span>
+            <span v-else>
+              Tages-Rotation ({{ monthFullNames[rotationViewMonth] }} {{ rotationViewYear }})
+            </span>
+          </h3>
+          <p class="text-xs font-medium text-slate-500 mt-1">
+            Fokus auf den aktuellen Zeitraum. Klicke auf ein Kürzel, um eine manuelle Einzel-Ausnahme einzutragen.
+          </p>
+        </div>
+
+        <!-- ZEITRAUM-NAVIGATION -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            @click.prevent="focusCurrentPeriod"
+            class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-black transition cursor-pointer flex items-center gap-1.5"
           >
-          <span class="text-xs font-bold text-slate-700 truncate" :title="role">{{ role }}</span>
-          <span v-if="isSpringerRole(role)" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 ml-auto shrink-0">Springer</span>
-        </label>
-      </div>
-    </div>
+            <span>📍</span> <span>Aktueller Zeitraum</span>
+          </button>
 
-    <!-- 3. ROTATIONS-VORSCHAU (3 MONATE) -->
-    <div>
-      <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2 pl-2">
-        <span>🔮</span> Rotations-Vorschau (Nächste 3 Monate)
-      </h3>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div v-for="projection in rotationProjections" :key="projection.month" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-          <div class="bg-slate-50 border-b border-slate-100 py-3 text-center">
-            <h4 class="text-xs font-black text-slate-600 uppercase tracking-widest">{{ projection.month }}</h4>
+          <!-- Monats- / Pausiert-Steuerung: Jahr wechseln -->
+          <div
+            v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'"
+            class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+          >
+            <button
+              type="button"
+              @click.prevent="rotationViewYear--"
+              class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+              title="Vorheriges Jahr"
+            >
+              ◀
+            </button>
+            <span class="px-3 text-xs font-black text-slate-800 font-mono">{{ rotationViewYear }}</span>
+            <button
+              type="button"
+              @click.prevent="rotationViewYear++"
+              class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+              title="Nächstes Jahr"
+            >
+              ▶
+            </button>
           </div>
 
-          <div class="p-4 space-y-3 flex-grow">
-            <template v-for="(mfa, role) in projection.assignments" :key="role">
-              <div v-if="state.rotatableRoles[role] !== false" class="flex justify-between items-center text-xs group">
-                <div class="flex items-center gap-1.5 truncate pr-2">
-                  <span class="text-slate-600 font-semibold truncate">{{ role }}</span>
-                  <span v-if="isSpringerRole(role)" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 shrink-0">🔄</span>
-                </div>
+          <!-- Wochen-Steuerung: KW-Fenster schieben -->
+          <div
+            v-else-if="state.rotationFrequency === 'weekly'"
+            class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+          >
+            <button
+              type="button"
+              @click.prevent="rotationWeekOffset -= 4"
+              class="px-2.5 h-8 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center cursor-pointer"
+            >
+              ◀ −4 KW
+            </button>
+            <span class="px-2.5 text-xs font-black text-slate-700">KW-Fokus</span>
+            <button
+              type="button"
+              @click.prevent="rotationWeekOffset += 4"
+              class="px-2.5 h-8 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center cursor-pointer"
+            >
+              +4 KW ▶
+            </button>
+          </div>
 
-                <div class="relative shrink-0">
-                  <select
-                    :value="mfa"
-                    @change="e => updateRotationOverride(projection.overrideKey, role, e.target.value)"
-                    class="text-xs font-bold bg-slate-100 border rounded-lg px-2.5 py-1 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500 hover:bg-slate-200"
-                    :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300 bg-rose-50' : 'text-slate-700 border-slate-200'"
-                  >
-                    <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
-                    <option value="Frei">Frei</option>
-                  </select>
-                  <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1 text-slate-400 opacity-50 group-hover:opacity-100 transition-opacity">
-                    <svg class="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.951l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
-                </div>
-              </div>
-            </template>
+          <!-- Tages-Steuerung: Monat wechseln -->
+          <div
+            v-else
+            class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
+          >
+            <button
+              type="button"
+              @click.prevent="shiftDailyMonth(-1)"
+              class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+            >
+              ◀
+            </button>
+            <span class="px-3 text-xs font-black text-slate-800 whitespace-nowrap">
+              {{ monthFullNames[rotationViewMonth] }} {{ rotationViewYear }}
+            </span>
+            <button
+              type="button"
+              @click.prevent="shiftDailyMonth(1)"
+              class="w-8 h-8 rounded-lg hover:bg-white text-slate-700 font-black flex items-center justify-center cursor-pointer"
+            >
+              ▶
+            </button>
           </div>
         </div>
+      </div>
+
+      <!-- MATRIX TABELLE -->
+      <div ref="matrixScrollRef" class="ml-2 overflow-x-auto rounded-2xl border border-slate-200">
+        <table class="w-full border-collapse text-left">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200">
+              <th class="sticky left-0 z-20 bg-slate-50 px-4 py-3 text-[11px] font-black text-slate-500 uppercase tracking-widest border-r border-slate-200 min-w-[170px]">
+                Dienstrolle
+              </th>
+              <th
+                v-for="col in rotationMatrixData.columns"
+                :key="col.key"
+                :data-current-period="col.isCurrent ? 'true' : 'false'"
+                class="px-2 py-2.5 text-center border-r border-slate-100 last:border-r-0 min-w-[74px] transition-colors"
+                :class="col.isCurrent
+                  ? 'bg-sky-600 text-white'
+                  : col.isClosed
+                    ? 'bg-slate-100 text-slate-400'
+                    : col.isPast
+                      ? 'bg-slate-50/70 text-slate-400'
+                      : 'bg-slate-50 text-slate-700'"
+              >
+                <div class="text-xs font-black tracking-wide leading-tight">{{ col.label }}</div>
+                <div
+                  class="text-[9px] font-bold mt-0.5 leading-none"
+                  :class="col.isCurrent ? 'text-sky-100' : 'text-slate-400'"
+                >
+                  {{ col.isCurrent ? 'AKTUELL' : col.subLabel }}
+                </div>
+              </th>
+            </tr>
+          </thead>
+
+          <tbody class="divide-y divide-slate-100">
+            <tr
+              v-for="role in rotationMatrixData.roles"
+              :key="'row_' + role"
+              class="hover:bg-slate-50/60 transition-colors"
+            >
+              <!-- STICKY ROLLEN-SPALTE -->
+              <td class="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-slate-800 truncate" :title="role">{{ role }}</span>
+                  <span
+                    v-if="state.rotatableRoles[role] === false"
+                    class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0"
+                    title="Statische Rolle ohne Rotation"
+                  >
+                    Fix
+                  </span>
+                  <span
+                    v-else-if="isSpringerRole(role)"
+                    class="text-[9px] font-black px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 shrink-0"
+                  >
+                    🔄
+                  </span>
+                </div>
+              </td>
+
+              <!-- PERIODEN-ZELLEN -->
+              <td
+                v-for="col in rotationMatrixData.columns"
+                :key="col.key + '_' + role"
+                class="px-1.5 py-2 text-center border-r border-slate-100 last:border-r-0"
+                :class="col.isCurrent
+                  ? 'bg-sky-50/80'
+                  : col.isClosed
+                    ? 'bg-slate-100/70'
+                    : col.isPast
+                      ? 'opacity-75'
+                      : ''"
+              >
+                <div v-if="col.isClosed" class="text-[10px] font-bold text-slate-400 py-1" :title="col.closedReason">
+                  🏖️
+                </div>
+                <div v-else class="relative inline-flex items-center justify-center w-full">
+                  <select
+                    :value="col.assignments[role]"
+                    @change="e => updateRotationOverride(col.key, role, e.target.value)"
+                    class="w-full text-center text-xs font-black rounded-lg py-1.5 px-1 border outline-none appearance-none cursor-pointer transition"
+                    :class="isAllowedRoleConflict(col.assignments[role], role)
+                      ? 'bg-rose-50 text-rose-700 border-rose-300'
+                      : col.isCurrent
+                        ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                        : col.overriddenRoles[role]
+                          ? 'bg-amber-50 text-amber-900 border-amber-300'
+                          : 'bg-slate-100/80 hover:bg-slate-200/80 text-slate-700 border-slate-200'"
+                  >
+                    <option v-for="emp in realMfas" :key="emp" :value="emp" class="text-slate-900 bg-white">{{ emp }}</option>
+                    <option value="Frei" class="text-slate-900 bg-white">Frei</option>
+                  </select>
+
+                  <button
+                    v-if="col.overriddenRoles[role]"
+                    type="button"
+                    @click.prevent="clearRotationOverride(col.key, role)"
+                    class="absolute -top-1.5 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow-xs hover:bg-rose-600 cursor-pointer"
+                    title="Manuelle Ausnahme zurücksetzen"
+                  >
+                    ×
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- LEGENDE -->
+      <div class="ml-2 mt-3 flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-500">
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-sky-600 inline-block"></span> Aktueller Zeitraum
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block"></span> Manuelle Einzel-Ausnahme (× zum Zurücksetzen)
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded bg-rose-100 border border-rose-400 inline-block"></span> Rollen-Sperre verletzt
+        </span>
       </div>
     </div>
 

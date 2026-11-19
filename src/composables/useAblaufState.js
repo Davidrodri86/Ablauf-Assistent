@@ -22,7 +22,11 @@ const state = reactive({
   handoverRules: [],
   handoverNotificationsSent: {},
   rotatableRoles: {},
+  rotationFrequency: "monthly", // 'monthly' | 'weekly' | 'daily' | 'paused'
+  rotationAnchorAssignments: {},
+  rotationAnchorDate: "",
   rotationOverrides: {},
+  sickToday: {},
   extraTaskRules: [],
   specialTasks: [],
   employeeData: {},
@@ -43,8 +47,14 @@ const state = reactive({
   dailyArchive: {},
   lastResetDate: "",
   lastRotationMonth: "",
+  lastRotationPeriodKey: "",
   hasSeenConfettiToday: {}
 });
+
+const getLocalTodayStr = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 // Befüllt leere Zustände mit Standard-Dummies (nur als Fallback)
 const enforceSystemTemplates = () => {
@@ -58,6 +68,7 @@ const enforceSystemTemplates = () => {
   if (!state.takenOverTasks) state.takenOverTasks = {};
   if (!state.earlyFeierabend) state.earlyFeierabend = {};
   if (!state.dailyArchive) state.dailyArchive = {};
+  if (!state.sickToday) state.sickToday = {};
 
   if (!state.employeeData || Object.keys(state.employeeData).length === 0) {
     state.employeeData = { ...defaultEmployees };
@@ -100,12 +111,22 @@ const enforceSystemTemplates = () => {
   if (!state.handoverNotificationsSent) state.handoverNotificationsSent = {};
   if (!state.rotatableRoles) state.rotatableRoles = {};
   if (!state.rotationOverrides) state.rotationOverrides = {};
+  if (!['monthly', 'weekly', 'daily', 'paused'].includes(state.rotationFrequency)) {
+    state.rotationFrequency = 'monthly';
+  }
 
   Object.keys(state.customizableSchedules).forEach(role => {
     if (state.rotatableRoles[role] === undefined) {
       state.rotatableRoles[role] = true;
     }
   });
+
+  if (!state.rotationAnchorAssignments || Object.keys(state.rotationAnchorAssignments).length === 0) {
+    state.rotationAnchorAssignments = { ...state.functionAssignments };
+  }
+  if (!state.rotationAnchorDate) {
+    state.rotationAnchorDate = getLocalTodayStr();
+  }
 
   if (!state.failCategories || state.failCategories.length === 0) {
     state.failCategories = [
@@ -137,6 +158,11 @@ const activeView = ref(loggedInUser.value && state.employeeData[loggedInUser.val
 const realTime = ref(new Date());
 const adminSelectedFunction = ref("");
 const toasts = ref([]);
+
+// ROTATIONS-ANSICHTS-REFS (JAHR / MONAT / WOCHEN-FENSTER)
+const rotationViewYear = ref(new Date().getFullYear());
+const rotationViewMonth = ref(new Date().getMonth()); // 0..11 (für Tages-Ansicht)
+const rotationWeekOffset = ref(0); // Verschiebung in Wochen relativ zur aktuellen KW
 
 // REPORTING REFS
 const reportModalOpen = ref(false);
@@ -333,8 +359,15 @@ const finalizeSetup = (setupData) => {
   });
 
   const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  state.rotationFrequency = "monthly";
+  state.rotationAnchorAssignments = { ...state.functionAssignments };
+  state.rotationAnchorDate = todayStr;
+  state.rotationOverrides = {};
+  state.sickToday = {};
   state.lastRotationMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  state.lastResetDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  state.lastRotationPeriodKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  state.lastResetDate = todayStr;
   state.isSetupComplete = true;
   adminSelectedFunction.value = setupData.roles[0] || "";
 
@@ -419,6 +452,7 @@ const isPracticeClosedToday = computed(() => {
 const isMfaOffOnDate = (dateStr, mfa) => {
   const resolvedMfa = unref(mfa);
   if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
+  if (dateStr === getTodayDateString() && state.sickToday?.[resolvedMfa]) return true;
   const [year, month, day] = dateStr.split('-');
   const dateObj = new Date(year, parseInt(month, 10) - 1, day);
   const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][dateObj.getDay()];
@@ -890,7 +924,7 @@ const exportSystemBackup = () => {
   try {
     const backupData = {
       app: "Ablauf-Assistent",
-      version: "2.0",
+      version: "2.1",
       exportDate: new Date().toISOString(),
       practiceName: state.practiceName || "Praxis",
       payload: {
@@ -902,6 +936,9 @@ const exportSystemBackup = () => {
         holidays: state.holidays,
         handoverRules: state.handoverRules,
         rotatableRoles: state.rotatableRoles,
+        rotationFrequency: state.rotationFrequency,
+        rotationAnchorAssignments: state.rotationAnchorAssignments,
+        rotationAnchorDate: state.rotationAnchorDate,
         rotationOverrides: state.rotationOverrides,
         extraTaskRules: state.extraTaskRules || [],
         specialTasks: state.specialTasks || [],
@@ -915,6 +952,7 @@ const exportSystemBackup = () => {
         employeeDaySchedules: state.employeeDaySchedules || {},
         dailyArchive: state.dailyArchive || {},
         lastRotationMonth: state.lastRotationMonth || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
+        lastRotationPeriodKey: state.lastRotationPeriodKey || "",
         lastResetDate: state.lastResetDate || getTodayDateString()
       }
     };
@@ -961,7 +999,8 @@ const importSystemBackup = (event) => {
       confirmModal.onConfirm = () => {
         const keysToRestore = [
           'isSetupComplete', 'practiceName', 'overtimeBeepInterval', 'roomsConfig', 'failCategories',
-          'holidays', 'handoverRules', 'rotatableRoles', 'rotationOverrides',
+          'holidays', 'handoverRules', 'rotatableRoles', 'rotationFrequency',
+          'rotationAnchorAssignments', 'rotationAnchorDate', 'rotationOverrides',
           'extraTaskRules', 'specialTasks', 'customTasks', 'employeeData', 'functionAssignments', 'allowedRoles',
           'weeklyAttendance', 'earlyFeierabend', 'customizableSchedules', 'employeeDaySchedules'
         ];
@@ -982,6 +1021,7 @@ const importSystemBackup = (event) => {
         const now = new Date();
         state.lastRotationMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         state.lastResetDate = getTodayDateString();
+        state.sickToday = {};
 
         enforceSystemTemplates();
         saveState();
@@ -1031,19 +1071,53 @@ const formatRoleChips = (roleStr) => {
   return result;
 };
 
+const isMfaSickToday = (mfa) => {
+  const resolvedMfa = unref(mfa);
+  return !!state.sickToday?.[resolvedMfa];
+};
+
+const toggleSickToday = (mfa) => {
+  const resolvedMfa = unref(mfa);
+  if (!resolvedMfa || state.employeeData[resolvedMfa]?.role === 'admin') return;
+  if (!state.sickToday) state.sickToday = {};
+  if (state.sickToday[resolvedMfa]) {
+    delete state.sickToday[resolvedMfa];
+    addToast(`${getEmployeeFullName(resolvedMfa)} ist heute wieder einsatzbereit.`);
+  } else {
+    state.sickToday[resolvedMfa] = true;
+    addToast(`${getEmployeeFullName(resolvedMfa)} für heute als krank markiert (Springer übernimmt). 🤒`);
+  }
+  saveState();
+};
+
 const isEmployeeFreeToday = (mfa) => {
   if (isPracticeClosedToday.value.closed) return true;
   const resolvedMfa = unref(mfa);
   if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
+  if (state.sickToday?.[resolvedMfa]) return true;
   return state.weeklyAttendance[resolvedMfa]?.[currentDay.value] === false;
 };
 
+const isMfaAbsentOnDay = (mfa, dayKey) => {
+  if (!mfa || mfa === 'Frei' || state.employeeData[mfa]?.role === 'admin') return false;
+  if (state.weeklyAttendance[mfa]?.[dayKey] === false) return true;
+  if (dayKey === currentDay.value && state.sickToday?.[mfa]) return true;
+  return false;
+};
+
 const getSpringerSubstitution = (dayKey) => {
+  // Prüfen, ob die Springerin selbst heute anwesend und nicht krank ist
+  const springerRole = Object.keys(state.functionAssignments).find(r => isSpringerRole(r));
+  const springerMfa = springerRole ? state.functionAssignments[springerRole] : null;
+  if (springerMfa && springerMfa !== 'Frei' && isMfaAbsentOnDay(springerMfa, dayKey)) {
+    return null;
+  }
+
   for (let role of Object.keys(state.functionAssignments)) {
     if (!isSpringerRole(role)) {
       let assignedMfa = state.functionAssignments[role];
       if (assignedMfa && assignedMfa !== 'Frei' && state.employeeData[assignedMfa]?.role !== 'admin') {
-        if (state.weeklyAttendance[assignedMfa]?.[dayKey] === false) {
+        if (isMfaAbsentOnDay(assignedMfa, dayKey)) {
           return { targetRole: role, targetMfa: assignedMfa };
         }
       }
@@ -1052,7 +1126,7 @@ const getSpringerSubstitution = (dayKey) => {
 
   const realMfasList = Object.keys(state.employeeData).filter(m => state.employeeData[m].role !== 'admin');
   for (let mfa of realMfasList) {
-    if (state.weeklyAttendance[mfa]?.[dayKey] === false) {
+    if (isMfaAbsentOnDay(mfa, dayKey)) {
       let usualRole = Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === mfa) || "MFA Labor";
       return { targetRole: usualRole, targetMfa: mfa };
     }
@@ -1364,6 +1438,7 @@ const getMfaCurrentStatus = (mfa) => {
   try {
     const resolvedMfa = unref(mfa);
     if (isPracticeClosedToday.value.closed) return { room: isPracticeClosedToday.value.reason, time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
+    if (state.sickToday?.[resolvedMfa]) return { room: "Krankmeldung heute", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
 
     const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
     if (isEmployeeFreeToday(resolvedMfa)) return { room: "Freier Tag", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
@@ -1408,6 +1483,7 @@ const getMfaRadarStatus = (mfa) => {
   try {
     const resolvedMfa = unref(mfa);
     if (isPracticeClosedToday.value.closed) return { isFree: true, closedReason: isPracticeClosedToday.value.reason };
+    if (state.sickToday?.[resolvedMfa]) return { isFree: true, isSick: true };
     if (isEmployeeFreeToday(resolvedMfa)) return { isFree: true };
 
     const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
@@ -1485,6 +1561,9 @@ const getMfaCompletionStats = (mfa, customDayStr = null) => {
 
     if (isPracticeClosedToday.value.closed && !customDayStr) return { total: 0, done: 0, percent: 0 };
     if (state.employeeData[resolvedMfa]?.role !== 'admin') {
+      if (!customDayStr && state.sickToday?.[resolvedMfa]) {
+        return { total: 0, done: 0, percent: 0 };
+      }
       if (state.weeklyAttendance[resolvedMfa]?.[dayKey] === false) {
         return { total: 0, done: 0, percent: 0 };
       }
@@ -2033,6 +2112,9 @@ const updateEmployee = (oldId) => {
     state.allowedRoles[newId] = state.allowedRoles[oldId] || {}; delete state.allowedRoles[oldId];
     state.weeklyAttendance[newId] = state.weeklyAttendance[oldId] || { Mo: true, Di: true, Mi: true, Do: true, Fr: true }; delete state.weeklyAttendance[oldId];
     Object.keys(state.functionAssignments).forEach(r => { if (state.functionAssignments[r] === oldId) state.functionAssignments[r] = newId; });
+    if (state.rotationAnchorAssignments) {
+      Object.keys(state.rotationAnchorAssignments).forEach(r => { if (state.rotationAnchorAssignments[r] === oldId) state.rotationAnchorAssignments[r] = newId; });
+    }
   }
   if (activeMfa.value === oldId) activeMfa.value = newId;
   saveState(); addToast("Mitarbeiter aktualisiert!");
@@ -2043,7 +2125,11 @@ const deleteEmployee = (id) => {
   confirmModal.text = `Möchten Sie ${id} löschen?`;
   confirmModal.onConfirm = () => {
     delete state.employeeData[id]; delete state.allowedRoles[id]; delete state.weeklyAttendance[id];
+    if (state.sickToday?.[id]) delete state.sickToday[id];
     Object.keys(state.functionAssignments).forEach(r => { if (state.functionAssignments[r] === id) state.functionAssignments[r] = "Frei"; });
+    if (state.rotationAnchorAssignments) {
+      Object.keys(state.rotationAnchorAssignments).forEach(r => { if (state.rotationAnchorAssignments[r] === id) state.rotationAnchorAssignments[r] = "Frei"; });
+    }
     if (activeMfa.value === id) activeMfa.value = realMfas.value[0] || Object.keys(state.employeeData)[0];
     confirmModal.show = false; saveState(); addToast("Mitarbeiter gelöscht!");
   };
@@ -2171,83 +2257,385 @@ const triggerSetupWizard = () => {
   confirmModal.show = true;
 };
 
+// ==============================================================================
+// DETERMINISTISCHE ROTATIONS-ENGINE (MONATS-, WOCHEN- & TAGESWEISE)
+// ==============================================================================
+const parseIsoDate = (dateStr) => {
+  if (!dateStr || !dateStr.includes('-')) return new Date();
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+};
+
+const formatIsoDate = (dateObj) => {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+};
+
+const getIsoWeekInfo = (dateObj) => {
+  const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  // Montag der betreffenden KW berechnen
+  const monday = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() - ((dateObj.getDay() + 6) % 7), 12, 0, 0);
+  const friday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 4, 12, 0, 0);
+  return {
+    year: d.getUTCFullYear(),
+    week: weekNo,
+    key: `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`,
+    monday,
+    friday
+  };
+};
+
+const countWorkingDaysBetween = (startDateObj, endDateObj) => {
+  const s = new Date(startDateObj.getFullYear(), startDateObj.getMonth(), startDateObj.getDate(), 12, 0, 0);
+  const e = new Date(endDateObj.getFullYear(), endDateObj.getMonth(), endDateObj.getDate(), 12, 0, 0);
+  if (s.getTime() === e.getTime()) return 0;
+
+  const forward = e > s;
+  const cur = new Date(s);
+  let count = 0;
+  let guard = 0;
+  while ((forward ? cur < e : cur > e) && guard < 2000) {
+    cur.setDate(cur.getDate() + (forward ? 1 : -1));
+    const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][cur.getDay()];
+    const closedCheck = isPracticeClosedDate(formatIsoDate(cur), dayShort);
+    if (!closedCheck.closed) {
+      count += forward ? 1 : -1;
+    }
+    guard++;
+  }
+  return count;
+};
+
+// Berechnet einen konfliktfreien Rotationsschritt unter Berücksichtigung aller Ausschlüsse
+const advanceAssignmentsOneStep = (prevAssignments) => {
+  const allRoles = Object.keys(state.functionAssignments);
+  const rotatableRoleNames = allRoles.filter(r => state.rotatableRoles[r] !== false);
+  const next = { ...prevAssignments };
+
+  if (rotatableRoleNames.length <= 1) return next;
+
+  const currentMfas = rotatableRoleNames.map(r => prevAssignments[r] || "Frei");
+
+  // 1. Zyklische Rotation prüfen
+  for (let shiftAmount = 1; shiftAmount < currentMfas.length; shiftAmount++) {
+    const shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
+    if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[rotatableRoleNames[idx]] !== false)) {
+      rotatableRoleNames.forEach((r, i) => { next[r] = shifted[i]; });
+      return next;
+    }
+  }
+
+  // 2. Backtracking-Solver für komplexe Rollen-Sperren (vermeidet Wiederholung derselben Rolle)
+  const used = new Array(currentMfas.length).fill(false);
+  const chosen = new Array(rotatableRoleNames.length).fill("Frei");
+  let bestSolution = null;
+  let bestScore = -1;
+
+  const solve = (roleIdx, changedCount) => {
+    if (roleIdx === rotatableRoleNames.length) {
+      if (changedCount > bestScore) {
+        bestScore = changedCount;
+        bestSolution = [...chosen];
+      }
+      return;
+    }
+    const role = rotatableRoleNames[roleIdx];
+    for (let i = 0; i < currentMfas.length; i++) {
+      if (used[i]) continue;
+      const candidate = currentMfas[i];
+      if (candidate !== "Frei" && state.allowedRoles[candidate]?.[role] === false) continue;
+
+      used[i] = true;
+      chosen[roleIdx] = candidate;
+      const moved = candidate !== prevAssignments[role] ? 1 : 0;
+      solve(roleIdx + 1, changedCount + moved);
+      used[i] = false;
+
+      if (bestScore === rotatableRoleNames.length) return;
+    }
+  };
+
+  solve(0, 0);
+  if (bestSolution) {
+    rotatableRoleNames.forEach((r, i) => { next[r] = bestSolution[i]; });
+  }
+  return next;
+};
+
+const getAssignmentsAtStep = (stepDelta) => {
+  const base = {};
+  Object.keys(state.functionAssignments).forEach(role => {
+    base[role] = state.rotationAnchorAssignments?.[role] ?? state.functionAssignments[role] ?? "Frei";
+  });
+
+  if (state.rotationFrequency === 'paused' || stepDelta === 0) {
+    return state.rotationFrequency === 'paused' ? { ...state.functionAssignments } : base;
+  }
+
+  if (stepDelta > 0) {
+    let cur = base;
+    const capped = Math.min(stepDelta, 366);
+    for (let i = 0; i < capped; i++) {
+      cur = advanceAssignmentsOneStep(cur);
+    }
+    return cur;
+  }
+
+  // Negativer Schritt (vergangene Perioden im Jahr konsistent zum Zyklus rekonstruieren)
+  const history = [base];
+  let cur = base;
+  let cycleLen = 0;
+  for (let i = 1; i <= 36; i++) {
+    cur = advanceAssignmentsOneStep(cur);
+    if (JSON.stringify(cur) === JSON.stringify(base)) {
+      cycleLen = i;
+      break;
+    }
+    history.push(cur);
+  }
+  if (cycleLen > 0) {
+    const idx = ((stepDelta % cycleLen) + cycleLen) % cycleLen;
+    return { ...history[idx] };
+  }
+  return base;
+};
+
 const rotateFunctions = (isAuto = false) => {
   const rotatableRoleNames = Object.keys(state.functionAssignments).filter(r => state.rotatableRoles[r] !== false);
   if (rotatableRoleNames.length <= 1) {
     if (!isAuto) addToast("Zu wenige Rollen für eine Rotation ausgewählt!");
     return;
   }
-  const currentMfas = rotatableRoleNames.map(r => state.functionAssignments[r] || "Frei");
-  let shiftAmount = 1, validShiftFound = false, shifted = [];
+  const nextAssignments = advanceAssignmentsOneStep(state.functionAssignments);
+  const changed = rotatableRoleNames.some(r => nextAssignments[r] !== state.functionAssignments[r]);
 
-  while (shiftAmount < currentMfas.length && !validShiftFound) {
-    shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
-    if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[rotatableRoleNames[idx]] !== false)) {
-      validShiftFound = true;
-    } else {
-      shiftAmount++;
-    }
-  }
-
-  if (validShiftFound) {
-    rotatableRoleNames.forEach((r, i) => state.functionAssignments[r] = shifted[i]);
+  if (changed) {
+    rotatableRoleNames.forEach(r => { state.functionAssignments[r] = nextAssignments[r]; });
     saveState();
-    if (!isAuto) addToast("Dienstrollen rotiert!");
+    if (!isAuto) addToast("Dienstrollen um einen Schritt rotiert! 🔄");
   } else {
     if (!isAuto) addToast("Keine konfliktfreie Rotation möglich!");
   }
 };
 
-const rotationProjections = computed(() => {
+const setRotationFrequency = (freq) => {
+  if (!['monthly', 'weekly', 'daily', 'paused'].includes(freq)) return;
+  state.rotationFrequency = freq;
+  const now = new Date();
+  if (freq !== 'paused') {
+    state.rotationAnchorAssignments = { ...state.functionAssignments };
+    state.rotationAnchorDate = formatIsoDate(now);
+    state.rotationOverrides = {};
+  }
+  rotationViewYear.value = now.getFullYear();
+  rotationViewMonth.value = now.getMonth();
+  rotationWeekOffset.value = 0;
+  saveState();
+
+  const labels = {
+    monthly: "Monatsweise Rotation aktiviert",
+    weekly: "Wochenweise Rotation aktiviert",
+    daily: "Tagesweise Rotation aktiviert",
+    paused: "Rotation pausiert (manueller Modus)"
+  };
+  addToast(labels[freq]);
+};
+
+const recalculateRotationFromCurrent = () => {
+  const now = new Date();
+  state.rotationAnchorAssignments = { ...state.functionAssignments };
+  state.rotationAnchorDate = formatIsoDate(now);
+  state.rotationOverrides = {};
+  saveState();
+  addToast("Rotation ab aktuellem Stand für alle Folgeperioden neu berechnet! ✨");
+};
+
+const resetRotationViewToCurrent = () => {
+  const now = new Date();
+  rotationViewYear.value = now.getFullYear();
+  rotationViewMonth.value = now.getMonth();
+  rotationWeekOffset.value = 0;
+};
+
+// Dynamische Jahres- / Wochen- / Tages-Matrix für Admin & MFAs
+const rotationMatrixData = computed(() => {
   try {
-    const output = [], months = ["JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"], d = new Date();
-    let currentMock = { ...state.functionAssignments };
-    const rotatableRoleNames = Object.keys(currentMock).filter(r => state.rotatableRoles[r] !== false);
+    const freq = state.rotationFrequency || 'monthly';
+    const now = realTime.value;
+    const todayStr = getTodayDateString();
+    const anchorDate = parseIsoDate(state.rotationAnchorDate || todayStr);
+    const allRoles = Object.keys(state.functionAssignments);
+    const columns = [];
 
-    for (let i = 1; i <= 3; i++) {
-      const fDate = new Date(d.getFullYear(), d.getMonth() + i, 1);
-      const monthStr = months[fDate.getMonth()];
-      const overrideKey = `${fDate.getFullYear()}-${fDate.getMonth()}`;
+    if (freq === 'monthly' || freq === 'paused') {
+      const monthNames = ["JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"];
+      const year = rotationViewYear.value;
 
-      if (rotatableRoleNames.length > 1) {
-        const currentMfas = rotatableRoleNames.map(r => currentMock[r] || "Frei");
-        let shiftAmount = 1, validShiftFound = false, shifted = [];
+      for (let m = 0; m < 12; m++) {
+        const overrideKey = `${year}-${String(m + 1).padStart(2, '0')}`;
+        const stepDelta = (year - anchorDate.getFullYear()) * 12 + (m - anchorDate.getMonth());
+        const isCurrent = year === now.getFullYear() && m === now.getMonth();
+        const isPast = year < now.getFullYear() || (year === now.getFullYear() && m < now.getMonth());
 
-        while (shiftAmount < currentMfas.length && !validShiftFound) {
-          shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
-          if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[rotatableRoleNames[idx]] !== false)) {
-            validShiftFound = true;
-          } else {
-            shiftAmount++;
-          }
+        const computedAssignments = getAssignmentsAtStep(stepDelta);
+        const overriddenRoles = {};
+
+        if (state.rotationOverrides?.[overrideKey]) {
+          Object.keys(state.rotationOverrides[overrideKey]).forEach(role => {
+            if (computedAssignments[role] !== undefined) {
+              computedAssignments[role] = state.rotationOverrides[overrideKey][role];
+              overriddenRoles[role] = true;
+            }
+          });
         }
-        if (validShiftFound) {
-          rotatableRoleNames.forEach((r, idx) => { currentMock[r] = shifted[idx]; });
-        }
-      }
 
-      if (state.rotationOverrides && state.rotationOverrides[overrideKey]) {
-        Object.keys(state.rotationOverrides[overrideKey]).forEach(overrideRole => {
-          if (currentMock[overrideRole] !== undefined) {
-            currentMock[overrideRole] = state.rotationOverrides[overrideKey][overrideRole];
-          }
+        columns.push({
+          key: overrideKey,
+          label: monthNames[m],
+          subLabel: String(year),
+          isCurrent,
+          isPast,
+          isClosed: false,
+          assignments: computedAssignments,
+          overriddenRoles
         });
       }
+    } else if (freq === 'weekly') {
+      const currentWeek = getIsoWeekInfo(now);
+      const anchorWeek = getIsoWeekInfo(anchorDate);
+      const startMonday = new Date(
+        currentWeek.monday.getFullYear(),
+        currentWeek.monday.getMonth(),
+        currentWeek.monday.getDate() + (rotationWeekOffset.value - 1) * 7,
+        12, 0, 0
+      );
 
-      output.push({ month: monthStr, overrideKey: overrideKey, assignments: { ...currentMock } });
+      for (let i = 0; i < 12; i++) {
+        const weekMonday = new Date(startMonday.getFullYear(), startMonday.getMonth(), startMonday.getDate() + i * 7, 12, 0, 0);
+        const wInfo = getIsoWeekInfo(weekMonday);
+        const stepDelta = Math.round((wInfo.monday.getTime() - anchorWeek.monday.getTime()) / (7 * 86400000));
+        const isCurrent = wInfo.key === currentWeek.key;
+        const isPast = wInfo.monday.getTime() < currentWeek.monday.getTime();
+
+        const computedAssignments = getAssignmentsAtStep(stepDelta);
+        const overriddenRoles = {};
+
+        if (state.rotationOverrides?.[wInfo.key]) {
+          Object.keys(state.rotationOverrides[wInfo.key]).forEach(role => {
+            if (computedAssignments[role] !== undefined) {
+              computedAssignments[role] = state.rotationOverrides[wInfo.key][role];
+              overriddenRoles[role] = true;
+            }
+          });
+        }
+
+        const moStr = `${String(wInfo.monday.getDate()).padStart(2, '0')}.${String(wInfo.monday.getMonth() + 1).padStart(2, '0')}.`;
+        const frStr = `${String(wInfo.friday.getDate()).padStart(2, '0')}.${String(wInfo.friday.getMonth() + 1).padStart(2, '0')}.`;
+
+        columns.push({
+          key: wInfo.key,
+          label: `KW ${wInfo.week}`,
+          subLabel: `${moStr}–${frStr}`,
+          isCurrent,
+          isPast,
+          isClosed: false,
+          assignments: computedAssignments,
+          overriddenRoles
+        });
+      }
+    } else if (freq === 'daily') {
+      const year = rotationViewYear.value;
+      const month = rotationViewMonth.value;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const dayLabels = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateObj = new Date(year, month, d, 12, 0, 0);
+        const dayOfWeek = dateObj.getDay();
+        if (dayOfWeek === 0 || dayOfWeek === 6) continue; // Wochenende ausblenden
+
+        const dateStr = formatIsoDate(dateObj);
+        const dayShort = dayLabels[dayOfWeek];
+        const closedCheck = isPracticeClosedDate(dateStr, dayShort);
+        const stepDelta = countWorkingDaysBetween(anchorDate, dateObj);
+        const isCurrent = dateStr === todayStr;
+        const isPast = dateStr < todayStr;
+
+        const computedAssignments = getAssignmentsAtStep(stepDelta);
+        const overriddenRoles = {};
+
+        if (state.rotationOverrides?.[dateStr]) {
+          Object.keys(state.rotationOverrides[dateStr]).forEach(role => {
+            if (computedAssignments[role] !== undefined) {
+              computedAssignments[role] = state.rotationOverrides[dateStr][role];
+              overriddenRoles[role] = true;
+            }
+          });
+        }
+
+        columns.push({
+          key: dateStr,
+          label: `${dayShort} ${String(d).padStart(2, '0')}.`,
+          subLabel: `${String(d).padStart(2, '0')}.${String(month + 1).padStart(2, '0')}.`,
+          isCurrent,
+          isPast,
+          isClosed: closedCheck.closed,
+          closedReason: closedCheck.reason,
+          assignments: computedAssignments,
+          overriddenRoles
+        });
+      }
     }
-    return output;
+
+    return {
+      frequency: freq,
+      roles: allRoles,
+      columns
+    };
   } catch (e) {
-    return [];
+    return { frequency: 'monthly', roles: [], columns: [] };
   }
+});
+
+// Abwärtskompatible 3-Monats-Projektion (falls anderweitig referenziert)
+const rotationProjections = computed(() => {
+  return rotationMatrixData.value.columns
+    .filter(col => !col.isPast)
+    .slice(0, 3)
+    .map(col => ({
+      month: col.label,
+      overrideKey: col.key,
+      assignments: col.assignments
+    }));
 });
 
 const updateRotationOverride = (overrideKey, role, mfa) => {
   if (!state.rotationOverrides) state.rotationOverrides = {};
   if (!state.rotationOverrides[overrideKey]) state.rotationOverrides[overrideKey] = {};
   state.rotationOverrides[overrideKey][role] = mfa;
+
+  // Falls die geänderte Periode die aktuelle Periode ist, aktive Zuweisung ebenfalls aktualisieren
+  const currentCol = rotationMatrixData.value.columns.find(c => c.isCurrent);
+  if (currentCol && currentCol.key === overrideKey) {
+    state.functionAssignments[role] = mfa;
+  }
+
   saveState();
-  addToast("Anpassung für die Vorschau gespeichert!");
+  addToast("Einzel-Ausnahme gespeichert!");
+};
+
+const clearRotationOverride = (overrideKey, role) => {
+  if (state.rotationOverrides?.[overrideKey]?.[role] !== undefined) {
+    delete state.rotationOverrides[overrideKey][role];
+    if (Object.keys(state.rotationOverrides[overrideKey]).length === 0) {
+      delete state.rotationOverrides[overrideKey];
+    }
+    saveState();
+    addToast("Ausnahme entfernt – Regel-Rotation wiederhergestellt.");
+  }
 };
 
 const addPhase = () => {
@@ -2305,6 +2693,7 @@ const saveRenameRole = () => {
 
   state.customizableSchedules[newR] = state.customizableSchedules[oldR]; delete state.customizableSchedules[oldR];
   if (state.functionAssignments[oldR] !== undefined) { state.functionAssignments[newR] = state.functionAssignments[oldR]; delete state.functionAssignments[oldR]; }
+  if (state.rotationAnchorAssignments?.[oldR] !== undefined) { state.rotationAnchorAssignments[newR] = state.rotationAnchorAssignments[oldR]; delete state.rotationAnchorAssignments[oldR]; }
   if (state.rotatableRoles[oldR] !== undefined) { state.rotatableRoles[newR] = state.rotatableRoles[oldR]; delete state.rotatableRoles[oldR]; }
 
   realMfas.value.forEach(m => {
@@ -2322,7 +2711,10 @@ const deleteRole = () => {
   if (Object.keys(state.customizableSchedules).length <= 1) return addToast("Mindestens eine Rolle muss bestehen bleiben!");
   confirmModal.title = "Dienstrolle löschen?"; confirmModal.text = `Möchten Sie die Rolle "${oldR}" wirklich löschen?`;
   confirmModal.onConfirm = () => {
-    delete state.customizableSchedules[oldR]; delete state.functionAssignments[oldR]; delete state.rotatableRoles[oldR];
+    delete state.customizableSchedules[oldR];
+    delete state.functionAssignments[oldR];
+    if (state.rotationAnchorAssignments) delete state.rotationAnchorAssignments[oldR];
+    delete state.rotatableRoles[oldR];
     adminSelectedFunction.value = Object.keys(state.customizableSchedules)[0];
     confirmModal.show = false; saveState(); addToast("Rolle gelöscht!");
   };
@@ -2334,6 +2726,7 @@ const addNewRole = () => {
   if (state.customizableSchedules[name]) return addToast("Diese Rolle existiert bereits!");
   state.customizableSchedules[name] = [{ time: "08:00 - 09:00", room: "Labor", tasks: ["Neue Aufgabe"] }];
   state.functionAssignments[name] = "Frei";
+  if (state.rotationAnchorAssignments) state.rotationAnchorAssignments[name] = "Frei";
   state.rotatableRoles[name] = true;
   realMfas.value.forEach(mfa => { if (!state.allowedRoles[mfa]) state.allowedRoles[mfa] = {}; state.allowedRoles[mfa][name] = true; });
   adminSelectedFunction.value = name; newRoleName.value = ""; saveState(); addToast("Rolle erstellt!");
@@ -2377,7 +2770,10 @@ const sendQuickTask = (mfa) => {
 
 const getRoomEmoji = (room) => state.roomsConfig[room]?.emoji || "";
 const getRoomBadgeStyle = (room) => state.roomsConfig[room]?.color || "bg-slate-100 text-slate-600";
-const isEmployeeActive = (mfa) => getMfaCurrentStatus(unref(mfa)).room !== "Feierabend" && getMfaCurrentStatus(unref(mfa)).room !== "Freier Tag";
+const isEmployeeActive = (mfa) => {
+  const st = getMfaCurrentStatus(unref(mfa)).room;
+  return st !== "Feierabend" && st !== "Freier Tag" && st !== "Krankmeldung heute";
+};
 
 const setActiveMfa = (mfa) => {
   activeMfa.value = mfa;
@@ -2462,8 +2858,11 @@ export function useAblaufState() {
 
       const nowInit = new Date();
       const currentMonthInit = `${nowInit.getFullYear()}-${String(nowInit.getMonth() + 1).padStart(2, '0')}`;
-      if (!state.lastRotationMonth || state.lastRotationMonth !== currentMonthInit) {
+      if (!state.lastRotationMonth) {
         state.lastRotationMonth = currentMonthInit;
+      }
+      if (!state.lastRotationPeriodKey) {
+        state.lastRotationPeriodKey = currentMonthInit;
         saveState();
       }
 
@@ -2472,14 +2871,54 @@ export function useAblaufState() {
         const now = new Date();
         const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}`;
+        const dayShortNow = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][now.getDay()];
 
-        if (state.lastRotationMonth && state.lastRotationMonth !== monthStr) {
-          rotateFunctions(true);
-          state.lastRotationMonth = monthStr;
-          saveState();
+        // AUTOMATISCHE ROTATION NACH GEWÄHLTEM RHYTHMUS (MONAT / WOCHE / TAG)
+        if (state.rotationFrequency && state.rotationFrequency !== 'paused') {
+          let periodKey = monthStr;
+          if (state.rotationFrequency === 'weekly') {
+            periodKey = getIsoWeekInfo(now).key;
+          } else if (state.rotationFrequency === 'daily') {
+            periodKey = dateStr;
+          }
+
+          const isDayOpen = state.rotationFrequency !== 'daily' || !isPracticeClosedDate(dateStr, dayShortNow).closed;
+
+          if (isDayOpen && state.lastRotationPeriodKey && state.lastRotationPeriodKey !== periodKey) {
+            const anchorDate = parseIsoDate(state.rotationAnchorDate || dateStr);
+            let stepDelta = 0;
+            if (state.rotationFrequency === 'monthly') {
+              stepDelta = (now.getFullYear() - anchorDate.getFullYear()) * 12 + (now.getMonth() - anchorDate.getMonth());
+            } else if (state.rotationFrequency === 'weekly') {
+              const curW = getIsoWeekInfo(now);
+              const ancW = getIsoWeekInfo(anchorDate);
+              stepDelta = Math.round((curW.monday.getTime() - ancW.monday.getTime()) / (7 * 86400000));
+            } else if (state.rotationFrequency === 'daily') {
+              stepDelta = countWorkingDaysBetween(anchorDate, now);
+            }
+
+            const computedNext = getAssignmentsAtStep(stepDelta);
+            if (state.rotationOverrides?.[periodKey]) {
+              Object.keys(state.rotationOverrides[periodKey]).forEach(role => {
+                if (computedNext[role] !== undefined) {
+                  computedNext[role] = state.rotationOverrides[periodKey][role];
+                }
+              });
+            }
+
+            Object.keys(state.functionAssignments).forEach(role => {
+              if (computedNext[role] !== undefined) {
+                state.functionAssignments[role] = computedNext[role];
+              }
+            });
+
+            state.lastRotationPeriodKey = periodKey;
+            state.lastRotationMonth = monthStr;
+            saveState();
+          }
         }
 
-        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER (setzt eintägige Übernahmen zurück)
+        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER (setzt eintägige Übernahmen & Krankmeldungen zurück)
         if (state.lastResetDate && state.lastResetDate !== dateStr) {
           const resetDateObj = new Date(state.lastResetDate);
           const resetDayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][resetDateObj.getDay()];
@@ -2503,6 +2942,7 @@ export function useAblaufState() {
           state.taskDelays = {};
           state.failedTasks = {};
           state.takenOverTasks = {};
+          state.sickToday = {};
           state.customTasks = {};
           state.phaseStates = {};
           state.taskNotes = {};
@@ -2526,7 +2966,7 @@ export function useAblaufState() {
     watch([isTestMode, simulatedDay, simulatedTime], () => { saveState(); });
 
     watch([currentTimeMinutes, currentDay], () => {
-      if (!activeMfa.value || isAdminActive.value || isPracticeClosedToday.value.closed) return;
+      if (!activeMfa.value || isAdminActive.value || isPracticeClosedToday.value.closed || state.sickToday?.[activeMfa.value]) return;
       try {
         const curMin = currentTimeMinutes.value, curSecs = (curMin * 60) + realTime.value.getSeconds();
         const interval = state.overtimeBeepInterval !== undefined ? Number(state.overtimeBeepInterval) : 30;
@@ -2576,7 +3016,7 @@ export function useAblaufState() {
               if (curMin >= ruleMin && !state.handoverNotificationsSent[notifKey]) {
                 if (takeoverMfas.includes(activeMfa.value)) {
                   const currentStatus = getMfaCurrentStatus(activeMfa.value);
-                  if (currentStatus.room !== "Feierabend" && currentStatus.room !== "Freier Tag") {
+                  if (currentStatus.room !== "Feierabend" && currentStatus.room !== "Freier Tag" && currentStatus.room !== "Krankmeldung heute") {
                     playSound('done');
                     addToast(`Übergabe: Du hast jetzt die Aufgaben von ${giverMfa} übernommen!`);
                     if (!document.hasFocus()) {
@@ -2611,6 +3051,10 @@ export function useAblaufState() {
     realTime,
     adminSelectedFunction,
     toasts,
+    rotationViewYear,
+    rotationViewMonth,
+    rotationWeekOffset,
+    rotationMatrixData,
     reportModalOpen,
     reportViewMode,
     selectedReportYear,
@@ -2686,6 +3130,12 @@ export function useAblaufState() {
     triggerResetProgress,
     triggerSetupWizard,
     rotateFunctions,
+    setRotationFrequency,
+    recalculateRotationFromCurrent,
+    clearRotationOverride,
+    resetRotationViewToCurrent,
+    toggleSickToday,
+    isMfaSickToday,
     toggleAllowedRole,
     toggleWeeklyPresence,
     addPhase,
