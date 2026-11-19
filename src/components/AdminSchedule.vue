@@ -13,6 +13,7 @@ const {
   rotationViewMonth,
   rotationWeekOffset,
   rotationMatrixData,
+  newSickLeave,
   isAllowedRoleConflict,
   toggleAllowedRole,
   toggleWeeklyPresence,
@@ -23,8 +24,10 @@ const {
   updateRotationOverride,
   clearRotationOverride,
   resetRotationViewToCurrent,
-  toggleSickToday,
-  isMfaSickToday,
+  addSickLeave,
+  updateSickLeaveSubstitute,
+  deleteSickLeave,
+  formatDateDe,
   getEmployeeFullName,
   isSpringerRole
 } = useAblaufState();
@@ -35,6 +38,45 @@ const monthFullNames = [
   "Januar", "Februar", "März", "April", "Mai", "Juni",
   "Juli", "August", "September", "Oktober", "November", "Dezember"
 ];
+
+watch(
+  realMfas,
+  (mfas) => {
+    if (mfas && mfas.length > 0) {
+      if (!newSickLeave.mfa || !mfas.includes(newSickLeave.mfa)) {
+        newSickLeave.mfa = mfas[0];
+      }
+      if (newSickLeave.substituteMfa === newSickLeave.mfa) {
+        newSickLeave.substituteMfa = "";
+      }
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => newSickLeave.mfa,
+  (mfa) => {
+    if (newSickLeave.substituteMfa === mfa) {
+      newSickLeave.substituteMfa = "";
+    }
+  }
+);
+
+watch(
+  () => newSickLeave.startDate,
+  (start) => {
+    if (start && (!newSickLeave.endDate || newSickLeave.endDate < start)) {
+      newSickLeave.endDate = start;
+    }
+  }
+);
+
+const isSickLeaveActiveToday = (entry) => {
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return todayStr >= entry.startDate && todayStr <= entry.endDate;
+};
 
 const shiftDailyMonth = (dir) => {
   let m = rotationViewMonth.value + dir;
@@ -83,7 +125,7 @@ watch(() => state.rotationFrequency, () => {
       </div>
       <div class="flex-grow">
         <h3 class="text-xl font-black text-slate-800 tracking-tight">Dienstplanung, Rotation & Jahresübersicht</h3>
-        <p class="text-sm font-medium text-slate-500 mt-0.5">Steuere den Rotations-Rhythmus, spontane Krankmeldungen und die Jahresplanung.</p>
+        <p class="text-sm font-medium text-slate-500 mt-0.5">Steuere den Rotations-Rhythmus, Krankmeldungen und die Jahresplanung.</p>
       </div>
     </div>
 
@@ -101,7 +143,6 @@ watch(() => state.rotationFrequency, () => {
           </p>
         </div>
 
-        <!-- 4 MODI ALS SEGMENTED PILL -->
         <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0">
           <button
             type="button"
@@ -138,7 +179,6 @@ watch(() => state.rotationFrequency, () => {
         </div>
       </div>
 
-      <!-- HINWEIS BEI PAUSIERTER ROTATION -->
       <div
         v-if="state.rotationFrequency === 'paused'"
         class="ml-2 mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2.5"
@@ -147,7 +187,6 @@ watch(() => state.rotationFrequency, () => {
         <span>Die automatische Rotation ist pausiert. Alle Rollen bleiben eingefroren, bis du sie manuell änderst oder die Rotation wieder aktivierst.</span>
       </div>
 
-      <!-- TEILNEHMENDE ROLLEN AN DER ROTATION -->
       <div class="pl-2 pt-4 border-t border-slate-100">
         <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">
           Teilnehmende Rollen an der Rotation (abgewählte Rollen bleiben fest besetzt):
@@ -171,14 +210,146 @@ watch(() => state.rotationFrequency, () => {
       </div>
     </div>
 
-    <!-- 2. AKTUELLE DIENSTROLLEN ZUWEISEN & SPONTANE KRANKMELDUNG (HEUTE) -->
+    <!-- 2. KRANKMELDUNG (VON - BIS & GEZIELTE VERTRETUNG ODER TEAM-MONITOR) -->
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
+      <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-500"></div>
+
+      <div class="pl-2 mb-5">
+        <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+          <span>🤒</span> Krankmeldung
+        </h4>
+        <p class="text-xs text-slate-500 mt-1 font-medium">
+          Lege einen Krankheitszeitraum fest und bestimme, ob eine bestimmte Kollegin die Aufgaben übernimmt – oder lasse das Feld frei, damit alle MFAs im Team-Monitor selbst Aufgaben übernehmen können.
+        </p>
+      </div>
+
+      <!-- FORMULAR FÜR KRANKMELDUNG -->
+      <form @submit.prevent="addSickLeave" class="ml-2 p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <div class="lg:col-span-3">
+          <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Erkrankte MFA:</label>
+          <select
+            v-model="newSickLeave.mfa"
+            class="w-full text-xs font-black bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer"
+          >
+            <option v-for="emp in realMfas" :key="'sick_opt_' + emp" :value="emp">
+              {{ emp }} · {{ getEmployeeFullName(emp) }}
+            </option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Von:</label>
+          <input
+            type="date"
+            v-model="newSickLeave.startDate"
+            required
+            class="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </div>
+
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Bis:</label>
+          <input
+            type="date"
+            v-model="newSickLeave.endDate"
+            :min="newSickLeave.startDate"
+            required
+            class="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </div>
+
+        <div class="lg:col-span-3">
+          <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Aufgaben übertragen an:</label>
+          <select
+            v-model="newSickLeave.substituteMfa"
+            class="w-full text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer"
+          >
+            <option value="">Keine (Team übernimmt im Monitor)</option>
+            <option
+              v-for="emp in realMfas.filter(m => m !== newSickLeave.mfa)"
+              :key="'sub_opt_' + emp"
+              :value="emp"
+            >
+              {{ emp }} · {{ getEmployeeFullName(emp) }}
+            </option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <button
+            type="submit"
+            class="w-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-black py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer whitespace-nowrap"
+          >
+            + Speichern
+          </button>
+        </div>
+      </form>
+
+      <!-- AKTIVE & GEPLANTE KRANKMELDUNGEN -->
+      <div v-if="state.sickLeaves && state.sickLeaves.length > 0" class="ml-2 mt-4 space-y-2.5">
+        <div
+          v-for="entry in state.sickLeaves"
+          :key="entry.id"
+          class="p-3.5 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition"
+          :class="isSickLeaveActiveToday(entry) ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-slate-200'"
+        >
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span
+              class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border"
+              :class="isSickLeaveActiveToday(entry) ? 'bg-rose-600 text-white border-rose-700' : 'bg-slate-100 text-slate-600 border-slate-200'"
+            >
+              {{ isSickLeaveActiveToday(entry) ? '🤒 Aktiv' : '🗓️ Geplant' }}
+            </span>
+
+            <span class="text-sm font-black text-slate-800">
+              {{ entry.mfa }} · {{ getEmployeeFullName(entry.mfa) }}
+            </span>
+
+            <span class="text-xs font-mono font-bold text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+              {{ entry.startDate === entry.endDate ? formatDateDe(entry.startDate) : `${formatDateDe(entry.startDate)} – ${formatDateDe(entry.endDate)}` }}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-500">Vertretung:</span>
+              <select
+                :value="entry.substituteMfa || ''"
+                @change="e => updateSickLeaveSubstitute(entry.id, e.target.value)"
+                class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-800 outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
+              >
+                <option value="">📡 Offen im Team-Monitor</option>
+                <option
+                  v-for="emp in realMfas.filter(m => m !== entry.mfa)"
+                  :key="'edit_sub_' + entry.id + '_' + emp"
+                  :value="emp"
+                >
+                  🤝 {{ emp }} ({{ getEmployeeFullName(emp) }})
+                </option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              @click.prevent="deleteSickLeave(entry.id)"
+              class="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-600 border border-slate-200 hover:border-rose-300 text-xs font-black transition cursor-pointer"
+              title="Krankmeldung entfernen"
+            >
+              ✕ Beenden
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. AKTUELLE DIENSTROLLEN ZUWEISEN -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-400"></div>
 
       <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-6 pl-2">
         <div>
-          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Aktuelle Zuweisung & Tagesstatus</h4>
-          <p class="text-xs text-slate-500 mt-1 font-medium">Aktive Rollenverteilung und spontane Krankmeldungen für heute.</p>
+          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Aktuelle Zuweisung</h4>
+          <p class="text-xs text-slate-500 mt-1 font-medium">Aktive Rollenverteilung im aktuellen Zeitraum.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -200,35 +371,6 @@ watch(() => state.rotationFrequency, () => {
         </div>
       </div>
 
-      <!-- SPONTANE KRANKMELDUNG NUR FÜR HEUTE -->
-      <div class="ml-2 mb-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
-            <span>🤒</span> Spontane Krankmeldung (nur heute)
-          </span>
-          <span class="text-[11px] font-medium text-slate-500 block mt-0.5">
-            Markierte MFAs gelten heute als krank (Springer übernimmt). Morgen läuft alles automatisch normal weiter.
-          </span>
-        </div>
-        <div class="flex flex-wrap gap-2 shrink-0">
-          <button
-            v-for="mfa in realMfas"
-            :key="'sick_' + mfa"
-            type="button"
-            @click.prevent="toggleSickToday(mfa)"
-            :class="isMfaSickToday(mfa)
-              ? 'bg-rose-600 text-white border-rose-700 shadow-sm ring-2 ring-rose-200'
-              : 'bg-white hover:bg-rose-50 text-slate-700 border-slate-200 hover:border-rose-300'"
-            class="px-3 py-2 rounded-xl border text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
-            :title="getEmployeeFullName(mfa)"
-          >
-            <span>{{ isMfaSickToday(mfa) ? '🤒' : '👤' }}</span>
-            <span>{{ mfa }}</span>
-            <span v-if="isMfaSickToday(mfa)" class="text-[10px] uppercase tracking-wider bg-rose-800/60 px-1.5 py-0.5 rounded">Krank</span>
-          </button>
-        </div>
-      </div>
-
       <!-- TEIL A: Rotierende Rollen -->
       <h5 class="text-[11px] font-bold text-slate-400 uppercase tracking-widest pl-2 mb-3">Rotierende Rollen</h5>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pl-2 mb-6">
@@ -243,15 +385,9 @@ watch(() => state.rotationFrequency, () => {
               <span
                 v-if="isSpringerRole(role)"
                 class="text-[10px] font-black px-2 py-0.5 rounded bg-teal-100 text-teal-800 border border-teal-200 uppercase tracking-wider shrink-0"
-                title="Vertritt automatisch abwesende Kolleginnen"
+                title="Vertritt regulär abwesende Kolleginnen"
               >
                 🔄 Springer
-              </span>
-              <span
-                v-if="isMfaSickToday(mfa)"
-                class="text-[10px] font-black px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 shrink-0"
-              >
-                🤒 krank
               </span>
             </div>
 
@@ -288,7 +424,7 @@ watch(() => state.rotationFrequency, () => {
                 <span
                   v-if="isSpringerRole(role)"
                   class="text-[10px] font-black px-2 py-0.5 rounded bg-teal-100 text-teal-800 border border-teal-200 uppercase tracking-wider shrink-0"
-                  title="Vertritt automatisch abwesende Kolleginnen"
+                  title="Vertritt regulär abwesende Kolleginnen"
                 >
                   🔄 Springer
                 </span>
@@ -313,13 +449,12 @@ watch(() => state.rotationFrequency, () => {
         </div>
       </template>
 
-      <!-- Warnung bei Konflikten -->
       <div v-if="Object.keys(state.functionAssignments).some(role => isAllowedRoleConflict(state.functionAssignments[role], role))" class="mt-4 pl-2 text-xs font-bold text-rose-600 flex items-center gap-1.5 animate-pulse">
         <span>⚠️</span> Achtung: Eine oder mehrere Zuweisungen verstoßen gegen die Dienstrollen-Sperren (siehe unten).
       </div>
     </div>
 
-    <!-- 3. JAHRES- & PERIODEN-MATRIX (JAN–DEZ / KW / TAGE) -->
+    <!-- 4. JAHRES- & PERIODEN-MATRIX (JAN–DEZ / KW / TAGE) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-500"></div>
 
@@ -342,7 +477,6 @@ watch(() => state.rotationFrequency, () => {
           </p>
         </div>
 
-        <!-- ZEITRAUM-NAVIGATION -->
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
@@ -352,7 +486,6 @@ watch(() => state.rotationFrequency, () => {
             <span>📍</span> <span>Aktueller Zeitraum</span>
           </button>
 
-          <!-- Monats- / Pausiert-Steuerung: Jahr wechseln -->
           <div
             v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'"
             class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
@@ -376,7 +509,6 @@ watch(() => state.rotationFrequency, () => {
             </button>
           </div>
 
-          <!-- Wochen-Steuerung: KW-Fenster schieben -->
           <div
             v-else-if="state.rotationFrequency === 'weekly'"
             class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
@@ -398,7 +530,6 @@ watch(() => state.rotationFrequency, () => {
             </button>
           </div>
 
-          <!-- Tages-Steuerung: Monat wechseln -->
           <div
             v-else
             class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
@@ -424,7 +555,6 @@ watch(() => state.rotationFrequency, () => {
         </div>
       </div>
 
-      <!-- MATRIX TABELLE -->
       <div ref="matrixScrollRef" class="ml-2 overflow-x-auto rounded-2xl border border-slate-200">
         <table class="w-full border-collapse text-left">
           <thead>
@@ -462,7 +592,6 @@ watch(() => state.rotationFrequency, () => {
               :key="'row_' + role"
               class="hover:bg-slate-50/60 transition-colors"
             >
-              <!-- STICKY ROLLEN-SPALTE -->
               <td class="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-black text-slate-800 truncate" :title="role">{{ role }}</span>
@@ -482,7 +611,6 @@ watch(() => state.rotationFrequency, () => {
                 </div>
               </td>
 
-              <!-- PERIODEN-ZELLEN -->
               <td
                 v-for="col in rotationMatrixData.columns"
                 :key="col.key + '_' + role"
@@ -531,7 +659,6 @@ watch(() => state.rotationFrequency, () => {
         </table>
       </div>
 
-      <!-- LEGENDE -->
       <div class="ml-2 mt-3 flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-500">
         <span class="flex items-center gap-1.5">
           <span class="w-3 h-3 rounded bg-sky-600 inline-block"></span> Aktueller Zeitraum
@@ -545,7 +672,7 @@ watch(() => state.rotationFrequency, () => {
       </div>
     </div>
 
-    <!-- 4. DIENSTROLLEN-SPERREN (AUSSCHLÜSSE) -->
+    <!-- 5. DIENSTROLLEN-SPERREN (AUSSCHLÜSSE) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="mb-5">
         <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
@@ -583,7 +710,7 @@ watch(() => state.rotationFrequency, () => {
       </div>
     </div>
 
-    <!-- 5. WOCHEN-PRÄSENZ & URLAUB -->
+    <!-- 6. WOCHEN-PRÄSENZ & URLAUB -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-teal-400"></div>
       <div class="mb-5 pl-2">
