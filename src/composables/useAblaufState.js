@@ -27,6 +27,7 @@ const state = reactive({
   rotationAnchorDate: "",
   rotationOverrides: {},
   sickToday: {},
+  sickLeaves: [], // [{ id, mfa, startDate, endDate, substituteMfa }]
   extraTaskRules: [],
   specialTasks: [],
   employeeData: {},
@@ -68,7 +69,24 @@ const enforceSystemTemplates = () => {
   if (!state.takenOverTasks) state.takenOverTasks = {};
   if (!state.earlyFeierabend) state.earlyFeierabend = {};
   if (!state.dailyArchive) state.dailyArchive = {};
-  if (!state.sickToday) state.sickToday = {};
+  if (!Array.isArray(state.sickLeaves)) state.sickLeaves = [];
+
+  // Altlasten aus sickToday einmalig in sickLeaves überführen
+  if (state.sickToday && Object.keys(state.sickToday).length > 0) {
+    const todayStr = getLocalTodayStr();
+    Object.keys(state.sickToday).forEach(mfa => {
+      if (state.sickToday[mfa] && !state.sickLeaves.some(s => s.mfa === mfa && s.startDate <= todayStr && s.endDate >= todayStr)) {
+        state.sickLeaves.push({
+          id: Date.now() + Math.random().toString(36).slice(2, 6),
+          mfa,
+          startDate: todayStr,
+          endDate: todayStr,
+          substituteMfa: ""
+        });
+      }
+    });
+    state.sickToday = {};
+  }
 
   if (!state.employeeData || Object.keys(state.employeeData).length === 0) {
     state.employeeData = { ...defaultEmployees };
@@ -161,8 +179,16 @@ const toasts = ref([]);
 
 // ROTATIONS-ANSICHTS-REFS (JAHR / MONAT / WOCHEN-FENSTER)
 const rotationViewYear = ref(new Date().getFullYear());
-const rotationViewMonth = ref(new Date().getMonth()); // 0..11 (für Tages-Ansicht)
-const rotationWeekOffset = ref(0); // Verschiebung in Wochen relativ zur aktuellen KW
+const rotationViewMonth = ref(new Date().getMonth());
+const rotationWeekOffset = ref(0);
+
+// KRANKMELDUNG FORMULAR-REF
+const newSickLeave = reactive({
+  mfa: "",
+  startDate: getLocalTodayStr(),
+  endDate: getLocalTodayStr(),
+  substituteMfa: ""
+});
 
 // REPORTING REFS
 const reportModalOpen = ref(false);
@@ -365,6 +391,7 @@ const finalizeSetup = (setupData) => {
   state.rotationAnchorDate = todayStr;
   state.rotationOverrides = {};
   state.sickToday = {};
+  state.sickLeaves = [];
   state.lastRotationMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   state.lastRotationPeriodKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   state.lastResetDate = todayStr;
@@ -434,6 +461,12 @@ const getTodayDateString = () => {
   return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
+const formatDateDe = (isoStr, includeYear = true) => {
+  if (!isoStr || !isoStr.includes('-')) return isoStr || '';
+  const [y, m, d] = isoStr.split('-');
+  return includeYear ? `${d}.${m}.${y}` : `${d}.${m}.`;
+};
+
 const isPracticeClosedDate = (dateStr, dayOfWeekStr) => {
   if (dayOfWeekStr === "Sa" || dayOfWeekStr === "So") return { closed: true, reason: "Wochenende" };
   const holiday = state.holidays?.find(h => h.date === dateStr);
@@ -449,10 +482,21 @@ const isPracticeClosedToday = computed(() => {
   return isPracticeClosedDate(getTodayDateString(), currentDay.value);
 });
 
+const getActiveSickLeave = (mfa, dateStr = null) => {
+  const resolvedMfa = unref(mfa);
+  const checkDate = dateStr || getTodayDateString();
+  if (!resolvedMfa || !Array.isArray(state.sickLeaves)) return null;
+  return state.sickLeaves.find(s => s.mfa === resolvedMfa && checkDate >= s.startDate && checkDate <= s.endDate) || null;
+};
+
+const isMfaSickToday = (mfa, dateStr = null) => {
+  return !!getActiveSickLeave(mfa, dateStr);
+};
+
 const isMfaOffOnDate = (dateStr, mfa) => {
   const resolvedMfa = unref(mfa);
   if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
-  if (dateStr === getTodayDateString() && state.sickToday?.[resolvedMfa]) return true;
+  if (getActiveSickLeave(resolvedMfa, dateStr)) return true;
   const [year, month, day] = dateStr.split('-');
   const dateObj = new Date(year, parseInt(month, 10) - 1, day);
   const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][dateObj.getDay()];
@@ -719,7 +763,7 @@ const reportDailyDetailedTasks = computed(() => {
     const dateObj = new Date(targetDate);
     const dayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][dateObj.getDay()];
 
-    const { schedule, currentFunction } = getMfaActiveScheduleAndFunction(mfa, dayShort);
+    const { schedule, currentFunction } = getMfaActiveScheduleAndFunction(mfa, dayShort, targetDate);
     const mfaTasks = [];
     let total = 0, done = 0;
 
@@ -924,7 +968,7 @@ const exportSystemBackup = () => {
   try {
     const backupData = {
       app: "Ablauf-Assistent",
-      version: "2.1",
+      version: "2.2",
       exportDate: new Date().toISOString(),
       practiceName: state.practiceName || "Praxis",
       payload: {
@@ -940,6 +984,7 @@ const exportSystemBackup = () => {
         rotationAnchorAssignments: state.rotationAnchorAssignments,
         rotationAnchorDate: state.rotationAnchorDate,
         rotationOverrides: state.rotationOverrides,
+        sickLeaves: state.sickLeaves || [],
         extraTaskRules: state.extraTaskRules || [],
         specialTasks: state.specialTasks || [],
         customTasks: state.customTasks || {},
@@ -1000,7 +1045,7 @@ const importSystemBackup = (event) => {
         const keysToRestore = [
           'isSetupComplete', 'practiceName', 'overtimeBeepInterval', 'roomsConfig', 'failCategories',
           'holidays', 'handoverRules', 'rotatableRoles', 'rotationFrequency',
-          'rotationAnchorAssignments', 'rotationAnchorDate', 'rotationOverrides',
+          'rotationAnchorAssignments', 'rotationAnchorDate', 'rotationOverrides', 'sickLeaves',
           'extraTaskRules', 'specialTasks', 'customTasks', 'employeeData', 'functionAssignments', 'allowedRoles',
           'weeklyAttendance', 'earlyFeierabend', 'customizableSchedules', 'employeeDaySchedules'
         ];
@@ -1039,7 +1084,7 @@ const importSystemBackup = (event) => {
 };
 
 // ==============================================================================
-// 7. MITARBEITER-, ROLLEN- & ABLAUF-LOGIK
+// 7. MITARBEITER-, ROLLEN-, KRANKMELDUNGS- & ABLAUF-LOGIK
 // ==============================================================================
 const getEmployeeFullName = (mfa) => {
   const resolvedMfa = unref(mfa);
@@ -1057,7 +1102,7 @@ const getEmployeeSubRole = (mfa) => {
 const formatRoleChips = (roleStr) => {
   if (!roleStr) return [];
   const normalized = String(roleStr).replace(/->/g, '→');
-  const parts = normalized.split(/\s*\/\s*|\s+(?=\((?:ab|bis|übernimmt)\b)/i);
+  const parts = normalized.split(/\s*\/\s*|\s+(?=\((?:ab|bis|übernimmt|vertritt)\b)/i);
   const result = [];
   parts.forEach(raw => {
     let p = raw.trim();
@@ -1071,45 +1116,89 @@ const formatRoleChips = (roleStr) => {
   return result;
 };
 
-const isMfaSickToday = (mfa) => {
-  const resolvedMfa = unref(mfa);
-  return !!state.sickToday?.[resolvedMfa];
+// Krankmeldung mit Zeitraum anlegen, aktualisieren & löschen
+const addSickLeave = () => {
+  const mfa = newSickLeave.mfa || realMfas.value[0];
+  if (!mfa) return addToast("Bitte eine Mitarbeiterin auswählen!");
+
+  const start = newSickLeave.startDate || getTodayDateString();
+  const end = newSickLeave.endDate && newSickLeave.endDate >= start ? newSickLeave.endDate : start;
+  const sub = newSickLeave.substituteMfa && newSickLeave.substituteMfa !== mfa ? newSickLeave.substituteMfa : "";
+
+  if (!Array.isArray(state.sickLeaves)) state.sickLeaves = [];
+
+  // Überschneidende Krankmeldungen derselben MFA sauber ersetzen
+  state.sickLeaves = state.sickLeaves.filter(s => !(s.mfa === mfa && s.startDate <= end && s.endDate >= start));
+
+  state.sickLeaves.push({
+    id: Date.now() + Math.random().toString(36).slice(2, 6),
+    mfa,
+    startDate: start,
+    endDate: end,
+    substituteMfa: sub
+  });
+
+  state.sickLeaves.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  newSickLeave.substituteMfa = "";
+  saveState();
+
+  const rangeText = start === end ? `am ${formatDateDe(start)}` : `vom ${formatDateDe(start)} bis ${formatDateDe(end)}`;
+  if (sub) {
+    addToast(`Krankmeldung für ${mfa} (${rangeText}) gespeichert – Aufgaben an ${sub} übertragen.`);
+  } else {
+    addToast(`Krankmeldung für ${mfa} (${rangeText}) gespeichert – Aufgaben offen im Team-Monitor.`);
+  }
 };
 
+const updateSickLeaveSubstitute = (id, substituteMfa) => {
+  const item = (state.sickLeaves || []).find(s => s.id === id);
+  if (!item) return;
+  item.substituteMfa = substituteMfa && substituteMfa !== item.mfa ? substituteMfa : "";
+  saveState();
+  addToast(item.substituteMfa ? `Vertretung auf ${item.substituteMfa} geändert.` : "Aufgaben zur Selbstübernahme im Team-Monitor freigegeben.");
+};
+
+const deleteSickLeave = (id) => {
+  if (!Array.isArray(state.sickLeaves)) return;
+  state.sickLeaves = state.sickLeaves.filter(s => s.id !== id);
+  saveState();
+  addToast("Krankmeldung beendet / entfernt.");
+};
+
+// Legacy-Toggle-Wrapper (falls noch irgendwo aufgerufen)
 const toggleSickToday = (mfa) => {
   const resolvedMfa = unref(mfa);
-  if (!resolvedMfa || state.employeeData[resolvedMfa]?.role === 'admin') return;
-  if (!state.sickToday) state.sickToday = {};
-  if (state.sickToday[resolvedMfa]) {
-    delete state.sickToday[resolvedMfa];
-    addToast(`${getEmployeeFullName(resolvedMfa)} ist heute wieder einsatzbereit.`);
+  const existing = getActiveSickLeave(resolvedMfa);
+  if (existing) {
+    deleteSickLeave(existing.id);
   } else {
-    state.sickToday[resolvedMfa] = true;
-    addToast(`${getEmployeeFullName(resolvedMfa)} für heute als krank markiert (Springer übernimmt). 🤒`);
+    newSickLeave.mfa = resolvedMfa;
+    newSickLeave.startDate = getTodayDateString();
+    newSickLeave.endDate = getTodayDateString();
+    newSickLeave.substituteMfa = "";
+    addSickLeave();
   }
-  saveState();
 };
 
 const isEmployeeFreeToday = (mfa) => {
   if (isPracticeClosedToday.value.closed) return true;
   const resolvedMfa = unref(mfa);
   if (state.employeeData[resolvedMfa]?.role === 'admin') return false;
-  if (state.sickToday?.[resolvedMfa]) return true;
+  if (getActiveSickLeave(resolvedMfa)) return true;
   return state.weeklyAttendance[resolvedMfa]?.[currentDay.value] === false;
 };
 
+// Springer springt NUR bei regulären freien Tagen ein – NICHT pauschal bei Krankmeldung!
 const isMfaAbsentOnDay = (mfa, dayKey) => {
   if (!mfa || mfa === 'Frei' || state.employeeData[mfa]?.role === 'admin') return false;
   if (state.weeklyAttendance[mfa]?.[dayKey] === false) return true;
-  if (dayKey === currentDay.value && state.sickToday?.[mfa]) return true;
   return false;
 };
 
 const getSpringerSubstitution = (dayKey) => {
-  // Prüfen, ob die Springerin selbst heute anwesend und nicht krank ist
   const springerRole = Object.keys(state.functionAssignments).find(r => isSpringerRole(r));
   const springerMfa = springerRole ? state.functionAssignments[springerRole] : null;
-  if (springerMfa && springerMfa !== 'Frei' && isMfaAbsentOnDay(springerMfa, dayKey)) {
+  if (springerMfa && springerMfa !== 'Frei' && (isMfaAbsentOnDay(springerMfa, dayKey) || getActiveSickLeave(springerMfa))) {
     return null;
   }
 
@@ -1164,12 +1253,25 @@ const getBlockEndMin = (timeStr) => {
 
 function blockTime(b) { return b ? (b.time || b.zeit || '') : ''; }
 
-const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
+const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null, customDateStr = null, options = {}) => {
   try {
     enforceSystemTemplates();
     const resolvedMfa = unref(mfa);
     const dayKey = customDayStr || currentDay.value;
-    const todayDateStr = getTodayDateString();
+    const targetDateStr = customDateStr || getTodayDateString();
+
+    // Prüfen, ob die MFA im angefragten Zeitraum krankgemeldet ist
+    if (!options.ignoreSick && state.employeeData[resolvedMfa]?.role !== 'admin') {
+      const ownSick = getActiveSickLeave(resolvedMfa, targetDateStr);
+      if (ownSick) {
+        return {
+          schedule: [],
+          currentFunction: ownSick.substituteMfa
+            ? `Krankmeldung (Vertretung: ${ownSick.substituteMfa})`
+            : "Krankmeldung (offen im Team-Monitor)"
+        };
+      }
+    }
 
     let baseRole = state.employeeData[resolvedMfa]?.role === 'admin'
       ? unref(adminSelectedFunction)
@@ -1200,7 +1302,7 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
           }
 
           displayFunction = `Springer (vertritt ${targetMfa})`;
-          activeRoleForBlocks = targetRole; 
+          activeRoleForBlocks = targetRole;
         } else {
           scheduleRaw = hasOwnSpecialSchedule ? specialScheduleList : (state.customizableSchedules[baseRole] || []);
           activeRoleForBlocks = baseRole;
@@ -1223,6 +1325,10 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
           const isRuleActive = rule.active !== false && rule.enabled !== false;
           if (!isRuleActive) return;
 
+          const giverMfa = rule.sourceMfa || rule.fromMfa || rule.giver || rule.mfa;
+          // Wenn die abgebende MFA krank ist, greift stattdessen ihre Krankmeldungs-Regelung
+          if (getActiveSickLeave(giverMfa, targetDateStr)) return;
+
           const ruleDays = rule.days || rule.weekdays;
           const isDayActive = Array.isArray(ruleDays)
             ? ruleDays.includes(dayKey)
@@ -1236,7 +1342,6 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
           const currentMin = currentTimeMinutes.value;
           const isHandoverActive = !isLiveToday || (currentMin >= timeThreshold);
 
-          const giverMfa = rule.sourceMfa || rule.fromMfa || rule.giver || rule.mfa;
           const targetRole = rule.targetRoleForSource || rule.targetRole || rule.newRole || rule.newStatus || 'Feierabend';
           const takeoverMfas = Array.isArray(rule.takeoverMfas) && rule.takeoverMfas.length > 0
             ? rule.takeoverMfas
@@ -1369,7 +1474,7 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
     const extraRules = state.extraTaskRules || state.specialTasks || [];
     if (extraRules.length > 0 && schedule.length > 0) {
       extraRules.forEach(rule => {
-        if (todayDateStr < rule.startDate || todayDateStr > rule.endDate) return;
+        if (targetDateStr < rule.startDate || targetDateStr > rule.endDate) return;
         if (rule.days && rule.days[dayKey] === false) return;
 
         const checkKeyOnce = `extra_once_${rule.id}`;
@@ -1412,6 +1517,55 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null) => {
       });
     }
 
+    // GEZIELTE KRANKHEITSVERTRETUNG: Wenn eine erkrankte Kollegin dieser MFA zugewiesen wurde
+    if (!options.skipSubstituteExpansion && state.employeeData[resolvedMfa]?.role !== 'admin') {
+      const assignedSickLeaves = (state.sickLeaves || []).filter(
+        s => s.substituteMfa === resolvedMfa && s.mfa !== resolvedMfa && targetDateStr >= s.startDate && targetDateStr <= s.endDate
+      );
+
+      assignedSickLeaves.forEach(sickEntry => {
+        const sickSchedObj = getMfaActiveScheduleAndFunction(sickEntry.mfa, dayKey, targetDateStr, {
+          ignoreSick: true,
+          skipSubstituteExpansion: true
+        });
+        const sickBlocks = sickSchedObj?.schedule || [];
+
+        sickBlocks.forEach(sb => {
+          const prefixedTasks = (sb.tasks || []).map(t =>
+            t.startsWith('🤝 [Von ') ? t : `🤝 [Von ${sickEntry.mfa}] ${t}`
+          );
+          if (prefixedTasks.length === 0) return;
+
+          const sbStart = getBlockStartMin(sb.time);
+          const sbEnd = getBlockEndMin(sb.time);
+          let merged = false;
+
+          for (let db of schedule) {
+            const dbStart = getBlockStartMin(db.time);
+            const dbEnd = getBlockEndMin(db.time);
+            const hasTimeRange = sb.time?.includes('-') && db.time?.includes('-');
+            const isOverlapping = hasTimeRange && (dbStart < sbEnd && dbEnd > sbStart);
+            if (isOverlapping || db.time === sb.time) {
+              db.tasks.push(...prefixedTasks);
+              merged = true;
+              break;
+            }
+          }
+
+          if (!merged) {
+            const clonedBlock = JSON.parse(JSON.stringify(sb));
+            clonedBlock.tasks = prefixedTasks;
+            schedule.push(clonedBlock);
+          }
+        });
+
+        schedule.sort((a, b) => getBlockStartMin(blockTime(a)) - getBlockStartMin(blockTime(b)));
+        if (!displayFunction.includes(`vertritt ${sickEntry.mfa}`)) {
+          displayFunction = `${displayFunction} / vertritt ${sickEntry.mfa}`;
+        }
+      });
+    }
+
     return { schedule, currentFunction: displayFunction };
   } catch (e) {
     return { schedule: [], currentFunction: "Systemfehler" };
@@ -1438,7 +1592,7 @@ const getMfaCurrentStatus = (mfa) => {
   try {
     const resolvedMfa = unref(mfa);
     if (isPracticeClosedToday.value.closed) return { room: isPracticeClosedToday.value.reason, time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
-    if (state.sickToday?.[resolvedMfa]) return { room: "Krankmeldung heute", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
+    if (getActiveSickLeave(resolvedMfa)) return { room: "Krankmeldung", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
 
     const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
     if (isEmployeeFreeToday(resolvedMfa)) return { room: "Freier Tag", time: "", tasks: [], nextInfo: "", blockIndex: -1, activeBlockTasks: [] };
@@ -1483,10 +1637,32 @@ const getMfaRadarStatus = (mfa) => {
   try {
     const resolvedMfa = unref(mfa);
     if (isPracticeClosedToday.value.closed) return { isFree: true, closedReason: isPracticeClosedToday.value.reason };
-    if (state.sickToday?.[resolvedMfa]) return { isFree: true, isSick: true };
-    if (isEmployeeFreeToday(resolvedMfa)) return { isFree: true };
 
-    const { schedule } = getMfaActiveScheduleAndFunction(resolvedMfa);
+    const activeSick = getActiveSickLeave(resolvedMfa);
+
+    // 1. Krank MIT fester Vertretungs-MFA: Aufgaben liegen bereits direkt bei der Vertretung
+    if (activeSick && activeSick.substituteMfa) {
+      return {
+        isFree: true,
+        isSick: true,
+        hasSubstitute: true,
+        substituteMfa: activeSick.substituteMfa,
+        sickStartDate: activeSick.startDate,
+        sickEndDate: activeSick.endDate
+      };
+    }
+
+    // Regulär freier Tag (nicht krank)
+    if (!activeSick && isEmployeeFreeToday(resolvedMfa)) return { isFree: true };
+
+    // 2. Krank OHNE feste Vertretung: Aufgaben im Team-Monitor sichtbar machen, damit Kolleginnen sie selbst übernehmen können!
+    const { schedule } = getMfaActiveScheduleAndFunction(
+      resolvedMfa,
+      null,
+      null,
+      activeSick ? { ignoreSick: true, skipSubstituteExpansion: true } : {}
+    );
+
     const curMin = currentTimeMinutes.value;
     let targetBlock = null;
     let blockIdx = -1;
@@ -1512,7 +1688,7 @@ const getMfaRadarStatus = (mfa) => {
         if (!allDone) {
           targetBlock = block;
           blockIdx = i;
-          isDelayed = endMin <= curMin;
+          isDelayed = activeSick ? false : (endMin <= curMin);
           break;
         }
       }
@@ -1533,7 +1709,19 @@ const getMfaRadarStatus = (mfa) => {
       }
     }
 
-    if (!targetBlock) return { isFeierabend: true };
+    if (!targetBlock) {
+      if (activeSick) {
+        return {
+          isFree: true,
+          isSick: true,
+          hasSubstitute: false,
+          allTakenOver: true,
+          sickStartDate: activeSick.startDate,
+          sickEndDate: activeSick.endDate
+        };
+      }
+      return { isFeierabend: true };
+    }
 
     let nextInfo = "Danach: Feierabend";
     if (blockIdx + 1 < schedule.length && schedule[blockIdx + 1]?.time) {
@@ -1547,7 +1735,11 @@ const getMfaRadarStatus = (mfa) => {
       tasks: targetBlock.tasks || [],
       nextInfo,
       blockIndex: blockIdx,
-      isDelayed
+      isDelayed,
+      isSick: !!activeSick,
+      hasSubstitute: false,
+      sickStartDate: activeSick?.startDate || "",
+      sickEndDate: activeSick?.endDate || ""
     };
   } catch (e) {
     return { isFeierabend: true };
@@ -1561,7 +1753,7 @@ const getMfaCompletionStats = (mfa, customDayStr = null) => {
 
     if (isPracticeClosedToday.value.closed && !customDayStr) return { total: 0, done: 0, percent: 0 };
     if (state.employeeData[resolvedMfa]?.role !== 'admin') {
-      if (!customDayStr && state.sickToday?.[resolvedMfa]) {
+      if (!customDayStr && getActiveSickLeave(resolvedMfa)) {
         return { total: 0, done: 0, percent: 0 };
       }
       if (state.weeklyAttendance[resolvedMfa]?.[dayKey] === false) {
@@ -1623,7 +1815,14 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
     const targetMfa = unref(activeMfa);
     if (!targetMfa || isAdminActive.value || targetMfa === sourceMfa) return;
 
-    const sourceSchedule = getMfaActiveScheduleAndFunction(sourceMfa)?.schedule || [];
+    const sourceIsSick = !!getActiveSickLeave(sourceMfa);
+    const sourceSchedule = getMfaActiveScheduleAndFunction(
+      sourceMfa,
+      null,
+      null,
+      sourceIsSick ? { ignoreSick: true, skipSubstituteExpansion: true } : {}
+    )?.schedule || [];
+
     const sourceBlock = sourceSchedule[sourceBlockIdx];
     const rawTaskName = sourceBlock?.tasks?.[sourceTaskIdx];
     if (!rawTaskName) return;
@@ -1639,7 +1838,7 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} Uhr`;
 
-    // 1. Aufgabe bei der Kollegin für heute als "übernommen" abschließen (löscht dort die Überfälligkeit)
+    // 1. Aufgabe bei der Kollegin für heute als "übernommen" abschließen
     state.userCheckedStates[sourceKey] = 'skipped';
     state.taskTimestamps[sourceKey] = timeStr;
     state.taskNotes[sourceKey] = `↪ Übernommen durch ${targetMfa}`;
@@ -1680,7 +1879,6 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
     if (!state.customTasks[targetCustomKey]) state.customTasks[targetCustomKey] = [];
     state.customTasks[targetCustomKey].push(`🤝 [Von ${sourceMfa}] ${cleanTaskName}`);
 
-    // Falls der eigene Block schon abgeschlossen war, wieder öffnen, damit die übernommene Aufgabe abgehakt werden kann
     const targetPKey = `${currentDay.value}_${targetMfa}_${targetBlockIdx}`;
     if (state.phaseStates[targetPKey]?.stop) {
       delete state.phaseStates[targetPKey].stop;
@@ -1874,7 +2072,6 @@ const isLastBlock = computed(() => {
   return activeBlockIndex.value >= schedule.length - 1;
 });
 
-// Lesbare Zeitformatierung: Ab 60 Minuten als "X Std. Y Min." statt "377:20 Min"
 const getActivePhaseTimer = (mfa, bIdx) => {
   try {
     const resolvedMfa = unref(mfa);
@@ -2115,6 +2312,12 @@ const updateEmployee = (oldId) => {
     if (state.rotationAnchorAssignments) {
       Object.keys(state.rotationAnchorAssignments).forEach(r => { if (state.rotationAnchorAssignments[r] === oldId) state.rotationAnchorAssignments[r] = newId; });
     }
+    if (Array.isArray(state.sickLeaves)) {
+      state.sickLeaves.forEach(s => {
+        if (s.mfa === oldId) s.mfa = newId;
+        if (s.substituteMfa === oldId) s.substituteMfa = newId;
+      });
+    }
   }
   if (activeMfa.value === oldId) activeMfa.value = newId;
   saveState(); addToast("Mitarbeiter aktualisiert!");
@@ -2125,7 +2328,10 @@ const deleteEmployee = (id) => {
   confirmModal.text = `Möchten Sie ${id} löschen?`;
   confirmModal.onConfirm = () => {
     delete state.employeeData[id]; delete state.allowedRoles[id]; delete state.weeklyAttendance[id];
-    if (state.sickToday?.[id]) delete state.sickToday[id];
+    if (Array.isArray(state.sickLeaves)) {
+      state.sickLeaves = state.sickLeaves.filter(s => s.mfa !== id);
+      state.sickLeaves.forEach(s => { if (s.substituteMfa === id) s.substituteMfa = ""; });
+    }
     Object.keys(state.functionAssignments).forEach(r => { if (state.functionAssignments[r] === id) state.functionAssignments[r] = "Frei"; });
     if (state.rotationAnchorAssignments) {
       Object.keys(state.rotationAnchorAssignments).forEach(r => { if (state.rotationAnchorAssignments[r] === id) state.rotationAnchorAssignments[r] = "Frei"; });
@@ -2276,7 +2482,6 @@ const getIsoWeekInfo = (dateObj) => {
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-  // Montag der betreffenden KW berechnen
   const monday = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() - ((dateObj.getDay() + 6) % 7), 12, 0, 0);
   const friday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 4, 12, 0, 0);
   return {
@@ -2309,7 +2514,6 @@ const countWorkingDaysBetween = (startDateObj, endDateObj) => {
   return count;
 };
 
-// Berechnet einen konfliktfreien Rotationsschritt unter Berücksichtigung aller Ausschlüsse
 const advanceAssignmentsOneStep = (prevAssignments) => {
   const allRoles = Object.keys(state.functionAssignments);
   const rotatableRoleNames = allRoles.filter(r => state.rotatableRoles[r] !== false);
@@ -2319,7 +2523,6 @@ const advanceAssignmentsOneStep = (prevAssignments) => {
 
   const currentMfas = rotatableRoleNames.map(r => prevAssignments[r] || "Frei");
 
-  // 1. Zyklische Rotation prüfen
   for (let shiftAmount = 1; shiftAmount < currentMfas.length; shiftAmount++) {
     const shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
     if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[rotatableRoleNames[idx]] !== false)) {
@@ -2328,7 +2531,6 @@ const advanceAssignmentsOneStep = (prevAssignments) => {
     }
   }
 
-  // 2. Backtracking-Solver für komplexe Rollen-Sperren (vermeidet Wiederholung derselben Rolle)
   const used = new Array(currentMfas.length).fill(false);
   const chosen = new Array(rotatableRoleNames.length).fill("Frei");
   let bestSolution = null;
@@ -2384,7 +2586,6 @@ const getAssignmentsAtStep = (stepDelta) => {
     return cur;
   }
 
-  // Negativer Schritt (vergangene Perioden im Jahr konsistent zum Zyklus rekonstruieren)
   const history = [base];
   let cur = base;
   let cycleLen = 0;
@@ -2460,7 +2661,6 @@ const resetRotationViewToCurrent = () => {
   rotationWeekOffset.value = 0;
 };
 
-// Dynamische Jahres- / Wochen- / Tages-Matrix für Admin & MFAs
 const rotationMatrixData = computed(() => {
   try {
     const freq = state.rotationFrequency || 'monthly';
@@ -2555,7 +2755,7 @@ const rotationMatrixData = computed(() => {
       for (let d = 1; d <= daysInMonth; d++) {
         const dateObj = new Date(year, month, d, 12, 0, 0);
         const dayOfWeek = dateObj.getDay();
-        if (dayOfWeek === 0 || dayOfWeek === 6) continue; // Wochenende ausblenden
+        if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
         const dateStr = formatIsoDate(dateObj);
         const dayShort = dayLabels[dayOfWeek];
@@ -2600,7 +2800,6 @@ const rotationMatrixData = computed(() => {
   }
 });
 
-// Abwärtskompatible 3-Monats-Projektion (falls anderweitig referenziert)
 const rotationProjections = computed(() => {
   return rotationMatrixData.value.columns
     .filter(col => !col.isPast)
@@ -2617,7 +2816,6 @@ const updateRotationOverride = (overrideKey, role, mfa) => {
   if (!state.rotationOverrides[overrideKey]) state.rotationOverrides[overrideKey] = {};
   state.rotationOverrides[overrideKey][role] = mfa;
 
-  // Falls die geänderte Periode die aktuelle Periode ist, aktive Zuweisung ebenfalls aktualisieren
   const currentCol = rotationMatrixData.value.columns.find(c => c.isCurrent);
   if (currentCol && currentCol.key === overrideKey) {
     state.functionAssignments[role] = mfa;
@@ -2772,7 +2970,7 @@ const getRoomEmoji = (room) => state.roomsConfig[room]?.emoji || "";
 const getRoomBadgeStyle = (room) => state.roomsConfig[room]?.color || "bg-slate-100 text-slate-600";
 const isEmployeeActive = (mfa) => {
   const st = getMfaCurrentStatus(unref(mfa)).room;
-  return st !== "Feierabend" && st !== "Freier Tag" && st !== "Krankmeldung heute";
+  return st !== "Feierabend" && st !== "Freier Tag" && st !== "Krankmeldung";
 };
 
 const setActiveMfa = (mfa) => {
@@ -2918,7 +3116,7 @@ export function useAblaufState() {
           }
         }
 
-        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER (setzt eintägige Übernahmen & Krankmeldungen zurück)
+        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER (bereinigt auch abgelaufene Krankmeldungen)
         if (state.lastResetDate && state.lastResetDate !== dateStr) {
           const resetDateObj = new Date(state.lastResetDate);
           const resetDayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][resetDateObj.getDay()];
@@ -2943,6 +3141,9 @@ export function useAblaufState() {
           state.failedTasks = {};
           state.takenOverTasks = {};
           state.sickToday = {};
+          if (Array.isArray(state.sickLeaves)) {
+            state.sickLeaves = state.sickLeaves.filter(s => s.endDate >= dateStr);
+          }
           state.customTasks = {};
           state.phaseStates = {};
           state.taskNotes = {};
@@ -2966,7 +3167,7 @@ export function useAblaufState() {
     watch([isTestMode, simulatedDay, simulatedTime], () => { saveState(); });
 
     watch([currentTimeMinutes, currentDay], () => {
-      if (!activeMfa.value || isAdminActive.value || isPracticeClosedToday.value.closed || state.sickToday?.[activeMfa.value]) return;
+      if (!activeMfa.value || isAdminActive.value || isPracticeClosedToday.value.closed || getActiveSickLeave(activeMfa.value)) return;
       try {
         const curMin = currentTimeMinutes.value, curSecs = (curMin * 60) + realTime.value.getSeconds();
         const interval = state.overtimeBeepInterval !== undefined ? Number(state.overtimeBeepInterval) : 30;
@@ -2995,6 +3196,9 @@ export function useAblaufState() {
         if (state.handoverRules && state.handoverRules.length > 0) {
           state.handoverRules.forEach(rule => {
             const isRuleActive = rule.active !== false && rule.enabled !== false;
+            const giverMfa = rule.sourceMfa || rule.fromMfa || rule.giver || rule.mfa;
+            if (getActiveSickLeave(giverMfa)) return;
+
             const ruleDays = rule.days || rule.weekdays;
             const isDayActive = Array.isArray(ruleDays)
               ? ruleDays.includes(currentDay.value)
@@ -3011,12 +3215,11 @@ export function useAblaufState() {
                   : (Array.isArray(rule.receivers) && rule.receivers.length > 0
                     ? rule.receivers
                     : (rule.takeoverMfa ? [rule.takeoverMfa] : [])));
-              const giverMfa = rule.sourceMfa || rule.fromMfa || rule.giver || rule.mfa;
 
               if (curMin >= ruleMin && !state.handoverNotificationsSent[notifKey]) {
                 if (takeoverMfas.includes(activeMfa.value)) {
                   const currentStatus = getMfaCurrentStatus(activeMfa.value);
-                  if (currentStatus.room !== "Feierabend" && currentStatus.room !== "Freier Tag" && currentStatus.room !== "Krankmeldung heute") {
+                  if (currentStatus.room !== "Feierabend" && currentStatus.room !== "Freier Tag" && currentStatus.room !== "Krankmeldung") {
                     playSound('done');
                     addToast(`Übergabe: Du hast jetzt die Aufgaben von ${giverMfa} übernommen!`);
                     if (!document.hasFocus()) {
@@ -3055,6 +3258,7 @@ export function useAblaufState() {
     rotationViewMonth,
     rotationWeekOffset,
     rotationMatrixData,
+    newSickLeave,
     reportModalOpen,
     reportViewMode,
     selectedReportYear,
@@ -3134,8 +3338,13 @@ export function useAblaufState() {
     recalculateRotationFromCurrent,
     clearRotationOverride,
     resetRotationViewToCurrent,
+    addSickLeave,
+    updateSickLeaveSubstitute,
+    deleteSickLeave,
+    getActiveSickLeave,
     toggleSickToday,
     isMfaSickToday,
+    formatDateDe,
     toggleAllowedRole,
     toggleWeeklyPresence,
     addPhase,
