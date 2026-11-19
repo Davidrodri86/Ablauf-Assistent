@@ -968,7 +968,7 @@ const exportSystemBackup = () => {
   try {
     const backupData = {
       app: "Ablauf-Assistent",
-      version: "2.2",
+      version: "2.3",
       exportDate: new Date().toISOString(),
       practiceName: state.practiceName || "Praxis",
       payload: {
@@ -1098,7 +1098,6 @@ const getEmployeeSubRole = (mfa) => {
   return Object.keys(state.functionAssignments).find(k => state.functionAssignments[k] === resolvedMfa) || "MFA";
 };
 
-// Zerlegt lange Dienstrollen-Strings in saubere Einzel-Chips (ohne Duplikate)
 const formatRoleChips = (roleStr) => {
   if (!roleStr) return [];
   const normalized = String(roleStr).replace(/->/g, '→');
@@ -1116,7 +1115,6 @@ const formatRoleChips = (roleStr) => {
   return result;
 };
 
-// Krankmeldung mit Zeitraum anlegen, aktualisieren & löschen
 const addSickLeave = () => {
   const mfa = newSickLeave.mfa || realMfas.value[0];
   if (!mfa) return addToast("Bitte eine Mitarbeiterin auswählen!");
@@ -1127,7 +1125,6 @@ const addSickLeave = () => {
 
   if (!Array.isArray(state.sickLeaves)) state.sickLeaves = [];
 
-  // Überschneidende Krankmeldungen derselben MFA sauber ersetzen
   state.sickLeaves = state.sickLeaves.filter(s => !(s.mfa === mfa && s.startDate <= end && s.endDate >= start));
 
   state.sickLeaves.push({
@@ -1165,7 +1162,6 @@ const deleteSickLeave = (id) => {
   addToast("Krankmeldung beendet / entfernt.");
 };
 
-// Legacy-Toggle-Wrapper (falls noch irgendwo aufgerufen)
 const toggleSickToday = (mfa) => {
   const resolvedMfa = unref(mfa);
   const existing = getActiveSickLeave(resolvedMfa);
@@ -1188,7 +1184,6 @@ const isEmployeeFreeToday = (mfa) => {
   return state.weeklyAttendance[resolvedMfa]?.[currentDay.value] === false;
 };
 
-// Springer springt NUR bei regulären freien Tagen ein – NICHT pauschal bei Krankmeldung!
 const isMfaAbsentOnDay = (mfa, dayKey) => {
   if (!mfa || mfa === 'Frei' || state.employeeData[mfa]?.role === 'admin') return false;
   if (state.weeklyAttendance[mfa]?.[dayKey] === false) return true;
@@ -1260,7 +1255,6 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null, customDateStr
     const dayKey = customDayStr || currentDay.value;
     const targetDateStr = customDateStr || getTodayDateString();
 
-    // Prüfen, ob die MFA im angefragten Zeitraum krankgemeldet ist
     if (!options.ignoreSick && state.employeeData[resolvedMfa]?.role !== 'admin') {
       const ownSick = getActiveSickLeave(resolvedMfa, targetDateStr);
       if (ownSick) {
@@ -1326,7 +1320,6 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null, customDateStr
           if (!isRuleActive) return;
 
           const giverMfa = rule.sourceMfa || rule.fromMfa || rule.giver || rule.mfa;
-          // Wenn die abgebende MFA krank ist, greift stattdessen ihre Krankmeldungs-Regelung
           if (getActiveSickLeave(giverMfa, targetDateStr)) return;
 
           const ruleDays = rule.days || rule.weekdays;
@@ -1517,7 +1510,7 @@ const getMfaActiveScheduleAndFunction = (mfa, customDayStr = null, customDateStr
       });
     }
 
-    // GEZIELTE KRANKHEITSVERTRETUNG: Wenn eine erkrankte Kollegin dieser MFA zugewiesen wurde
+    // GEZIELTE KRANKHEITSVERTRETUNG
     if (!options.skipSubstituteExpansion && state.employeeData[resolvedMfa]?.role !== 'admin') {
       const assignedSickLeaves = (state.sickLeaves || []).filter(
         s => s.substituteMfa === resolvedMfa && s.mfa !== resolvedMfa && targetDateStr >= s.startDate && targetDateStr <= s.endDate
@@ -1640,7 +1633,6 @@ const getMfaRadarStatus = (mfa) => {
 
     const activeSick = getActiveSickLeave(resolvedMfa);
 
-    // 1. Krank MIT fester Vertretungs-MFA: Aufgaben liegen bereits direkt bei der Vertretung
     if (activeSick && activeSick.substituteMfa) {
       return {
         isFree: true,
@@ -1652,10 +1644,8 @@ const getMfaRadarStatus = (mfa) => {
       };
     }
 
-    // Regulär freier Tag (nicht krank)
     if (!activeSick && isEmployeeFreeToday(resolvedMfa)) return { isFree: true };
 
-    // 2. Krank OHNE feste Vertretung: Aufgaben im Team-Monitor sichtbar machen, damit Kolleginnen sie selbst übernehmen können!
     const { schedule } = getMfaActiveScheduleAndFunction(
       resolvedMfa,
       null,
@@ -1779,7 +1769,6 @@ const getMfaCompletionStats = (mfa, customDayStr = null) => {
   }
 };
 
-// Fortschritt eines einzelnen Zeitblocks (für die Hero-Card)
 const getBlockCompletionStats = (mfa, bIdx) => {
   try {
     const resolvedMfa = unref(mfa);
@@ -1808,7 +1797,6 @@ const getActiveBlock = (mfa) => {
 
 // ==============================================================================
 // EINTÄGIGE AUFGABEN-ÜBERNAHME AUS DEM LIVE-TEAM-MONITOR
-// Verändert NIEMALS den Stamm-Dienstplan – gilt nur für den heutigen Tag!
 // ==============================================================================
 const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
   try {
@@ -1838,7 +1826,6 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} Uhr`;
 
-    // 1. Aufgabe bei der Kollegin für heute als "übernommen" abschließen
     state.userCheckedStates[sourceKey] = 'skipped';
     state.taskTimestamps[sourceKey] = timeStr;
     state.taskNotes[sourceKey] = `↪ Übernommen durch ${targetMfa}`;
@@ -1850,7 +1837,6 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
       time: timeStr
     };
 
-    // Prüfen, ob der Block der Kollegin damit komplett abgeschlossen ist
     const sourcePKey = `${currentDay.value}_${sourceMfa}_${sourceBlockIdx}`;
     if (!state.phaseStates[sourcePKey]) state.phaseStates[sourcePKey] = {};
     if (sourceBlock.tasks) {
@@ -1862,7 +1848,6 @@ const takeOverColleagueTask = (sourceMfa, sourceBlockIdx, sourceTaskIdx) => {
       }
     }
 
-    // 2. Aufgabe einmalig für heute in den aktuellen Block der übernehmenden MFA eintragen
     const targetSchedule = getMfaActiveScheduleAndFunction(targetMfa)?.schedule || [];
     if (targetSchedule.length === 0) {
       addToast("Du hast heute keinen aktiven Dienstplan.");
@@ -2464,7 +2449,7 @@ const triggerSetupWizard = () => {
 };
 
 // ==============================================================================
-// DETERMINISTISCHE ROTATIONS-ENGINE (MONATS-, WOCHEN- & TAGESWEISE)
+// DETERMINISTISCHE ZYKLUS-ROTATIONS-ENGINE (MONATS-, WOCHEN- & TAGESWEISE)
 // ==============================================================================
 const parseIsoDate = (dateStr) => {
   if (!dateStr || !dateStr.includes('-')) return new Date();
@@ -2514,57 +2499,278 @@ const countWorkingDaysBetween = (startDateObj, endDateObj) => {
   return count;
 };
 
-const advanceAssignmentsOneStep = (prevAssignments) => {
+// Erzeugt den vollständigen, fairen Rotations-Zyklus ab einem Ausgangsstand,
+// sodass jede MFA ALLE für sie freigegebenen Rollen durchläuft (ohne 3er-Sackgassen).
+const buildRotationCycle = (customAnchorMap = null) => {
   const allRoles = Object.keys(state.functionAssignments);
-  const rotatableRoleNames = allRoles.filter(r => state.rotatableRoles[r] !== false);
-  const next = { ...prevAssignments };
+  const base = {};
+  allRoles.forEach(r => {
+    base[r] = customAnchorMap?.[r] ?? state.rotationAnchorAssignments?.[r] ?? state.functionAssignments[r] ?? "Frei";
+  });
 
-  if (rotatableRoleNames.length <= 1) return next;
+  const rotatableRoles = allRoles.filter(r => state.rotatableRoles[r] !== false);
+  const n = rotatableRoles.length;
+  if (n <= 1) return [base];
 
-  const currentMfas = rotatableRoleNames.map(r => prevAssignments[r] || "Frei");
+  const startTuple = rotatableRoles.map(r => base[r]);
+  const uniqueMfas = [...new Set(startTuple)].filter(m => m && m !== "Frei");
 
-  for (let shiftAmount = 1; shiftAmount < currentMfas.length; shiftAmount++) {
-    const shifted = [...currentMfas.slice(-shiftAmount), ...currentMfas.slice(0, -shiftAmount)];
-    if (shifted.every((m, idx) => m === "Frei" || state.allowedRoles[m]?.[rotatableRoleNames[idx]] !== false)) {
-      rotatableRoleNames.forEach((r, i) => { next[r] = shifted[i]; });
-      return next;
-    }
-  }
-
-  const used = new Array(currentMfas.length).fill(false);
-  const chosen = new Array(rotatableRoleNames.length).fill("Frei");
-  let bestSolution = null;
-  let bestScore = -1;
-
-  const solve = (roleIdx, changedCount) => {
-    if (roleIdx === rotatableRoleNames.length) {
-      if (changedCount > bestScore) {
-        bestScore = changedCount;
-        bestSolution = [...chosen];
+  const isTupleValid = (tuple) => {
+    for (let i = 0; i < n; i++) {
+      const m = tuple[i];
+      if (m && m !== "Frei" && state.allowedRoles[m]?.[rotatableRoles[i]] === false) {
+        return false;
       }
-      return;
     }
-    const role = rotatableRoleNames[roleIdx];
-    for (let i = 0; i < currentMfas.length; i++) {
-      if (used[i]) continue;
-      const candidate = currentMfas[i];
-      if (candidate !== "Frei" && state.allowedRoles[candidate]?.[role] === false) continue;
-
-      used[i] = true;
-      chosen[roleIdx] = candidate;
-      const moved = candidate !== prevAssignments[role] ? 1 : 0;
-      solve(roleIdx + 1, changedCount + moved);
-      used[i] = false;
-
-      if (bestScore === rotatableRoleNames.length) return;
-    }
+    return true;
   };
 
-  solve(0, 0);
-  if (bestSolution) {
-    rotatableRoleNames.forEach((r, i) => { next[r] = bestSolution[i]; });
+  const toFullAssignment = (tuple) => {
+    const obj = { ...base };
+    rotatableRoles.forEach((r, i) => { obj[r] = tuple[i]; });
+    return obj;
+  };
+
+  // 1. Schneller Pfad: Reine zyklische Verschiebung, wenn keine Sperre verletzt wird
+  const cyclic = [startTuple];
+  let okCyclic = true;
+  for (let s = 1; s < n; s++) {
+    const shifted = [...startTuple.slice(-s), ...startTuple.slice(0, -s)];
+    if (isTupleValid(shifted)) {
+      cyclic.push(shifted);
+    } else {
+      okCyclic = false;
+      break;
+    }
   }
-  return next;
+  if (okCyclic) {
+    return cyclic.map(toFullAssignment);
+  }
+
+  // 2. Alle gültigen Permutationen für n <= 6 ermitteln
+  let validStates = [];
+  if (n <= 6) {
+    const seen = new Set();
+    const used = new Array(n).fill(false);
+    const cur = new Array(n);
+
+    const genPerms = (depth) => {
+      if (depth === n) {
+        const key = cur.join("||");
+        if (!seen.has(key)) {
+          seen.add(key);
+          validStates.push([...cur]);
+        }
+        return;
+      }
+      const role = rotatableRoles[depth];
+      for (let i = 0; i < n; i++) {
+        if (used[i]) continue;
+        const cand = startTuple[i];
+        if (cand && cand !== "Frei" && state.allowedRoles[cand]?.[role] === false) continue;
+        used[i] = true;
+        cur[depth] = cand;
+        genPerms(depth + 1);
+        used[i] = false;
+      }
+    };
+    genPerms(0);
+
+    const startKey = startTuple.join("||");
+    if (!seen.has(startKey)) {
+      validStates.unshift([...startTuple]);
+    }
+  }
+
+  // Erreichbare (MFA, Rolle)-Paare bestimmen, damit jede MFA alle ihre erlaubten Rollen durchläuft
+  const reachablePairs = new Set();
+  if (validStates.length > 0) {
+    validStates.forEach(st => {
+      for (let i = 0; i < n; i++) {
+        if (st[i] && st[i] !== "Frei") {
+          reachablePairs.add(`${st[i]}||${rotatableRoles[i]}`);
+        }
+      }
+    });
+  } else {
+    uniqueMfas.forEach(m => {
+      rotatableRoles.forEach(r => {
+        if (state.allowedRoles[m]?.[r] !== false) {
+          reachablePairs.add(`${m}||${r}`);
+        }
+      });
+    });
+  }
+
+  // 3. Ausbalancierte Zyklus-Suche (0 direkte Wiederholungen + 100 % Abdeckung aller erlaubten Rollen)
+  if (n <= 6 && validStates.length > 1) {
+    const canAvoidRepeats = uniqueMfas.every(m => {
+      const allowedCount = rotatableRoles.filter(r => state.allowedRoles[m]?.[r] !== false).length;
+      return allowedCount >= 2;
+    });
+
+    const rankCandidates = (prev) => {
+      return [...validStates].sort((a, b) => {
+        let shiftA = 0;
+        let shiftB = 0;
+        for (let i = 0; i < n; i++) {
+          if (a[(i + 1) % n] === prev[i]) shiftA++;
+          if (b[(i + 1) % n] === prev[i]) shiftB++;
+        }
+        return shiftB - shiftA;
+      });
+    };
+
+    if (canAvoidRepeats) {
+      const maxTargetLen = Math.min(12, Math.max(n * 2, 6));
+      for (let targetLen = n; targetLen <= maxTargetLen; targetLen++) {
+        let bestPath = null;
+        let bestSpread = null;
+        let nodes = 0;
+
+        const dfs = (path, visitedKeys) => {
+          nodes++;
+          if (nodes > 8000) return;
+
+          if (path.length === targetLen) {
+            const last = path[path.length - 1];
+            for (let i = 0; i < n; i++) {
+              if (last[i] && last[i] !== "Frei" && last[i] === startTuple[i]) return;
+            }
+
+            const counts = {};
+            reachablePairs.forEach(p => { counts[p] = 0; });
+            path.forEach(st => {
+              for (let i = 0; i < n; i++) {
+                if (st[i] && st[i] !== "Frei") {
+                  const pk = `${st[i]}||${rotatableRoles[i]}`;
+                  counts[pk] = (counts[pk] || 0) + 1;
+                }
+              }
+            });
+
+            const vals = Object.values(counts);
+            if (vals.some(v => v === 0)) return;
+            const spread = vals.length > 0 ? (Math.max(...vals) - Math.min(...vals)) : 0;
+
+            if (bestSpread === null || spread < bestSpread) {
+              bestSpread = spread;
+              bestPath = path.map(st => [...st]);
+            }
+            return;
+          }
+
+          const prev = path[path.length - 1];
+          const ranked = rankCandidates(prev);
+          for (const cand of ranked) {
+            const ck = cand.join("||");
+            if (visitedKeys.has(ck)) continue;
+
+            let hasRepeat = false;
+            for (let i = 0; i < n; i++) {
+              if (cand[i] && cand[i] !== "Frei" && cand[i] === prev[i]) {
+                hasRepeat = true;
+                break;
+              }
+            }
+            if (hasRepeat) continue;
+
+            visitedKeys.add(ck);
+            path.push(cand);
+            dfs(path, visitedKeys);
+            path.pop();
+            visitedKeys.delete(ck);
+
+            if (bestSpread !== null && bestSpread <= 1) return;
+          }
+        };
+
+        const initialKeys = new Set([startTuple.join("||")]);
+        dfs([startTuple], initialKeys);
+        if (bestPath) {
+          return bestPath.map(toFullAssignment);
+        }
+      }
+    }
+  }
+
+  // 4. Allgemeiner Mehr-Schritt-Builder (Fallback für n > 6 oder stark eingeschränkte Einzelrollen)
+  const cycle = [startTuple];
+  const visited = new Set([startTuple.join("||")]);
+  const covered = new Set();
+  const counts = {};
+  reachablePairs.forEach(p => { counts[p] = 0; });
+
+  for (let i = 0; i < n; i++) {
+    if (startTuple[i] && startTuple[i] !== "Frei") {
+      const pk = `${startTuple[i]}||${rotatableRoles[i]}`;
+      covered.add(pk);
+      counts[pk] = (counts[pk] || 0) + 1;
+    }
+  }
+
+  const startKey = startTuple.join("||");
+  for (let step = 0; step < 12; step++) {
+    if (covered.size >= reachablePairs.size && cycle.length >= n) break;
+    const prev = cycle[cycle.length - 1];
+
+    let candidates = validStates;
+    if (candidates.length === 0) {
+      candidates = [];
+      for (let s = 1; s < n; s++) {
+        const sh = [...prev.slice(-s), ...prev.slice(0, -s)];
+        if (isTupleValid(sh)) candidates.push(sh);
+      }
+    }
+
+    let bestCand = null;
+    let bestScore = null;
+
+    for (const cand of candidates) {
+      const ck = cand.join("||");
+      if (ck === startKey && covered.size < reachablePairs.size) continue;
+
+      let repeats = 0;
+      let newPairs = 0;
+      let maxUse = 0;
+      let sumUse = 0;
+      let shiftMatches = 0;
+
+      for (let i = 0; i < n; i++) {
+        if (cand[(i + 1) % n] === prev[i]) shiftMatches++;
+        if (cand[i] && cand[i] !== "Frei") {
+          if (cand[i] === prev[i]) repeats++;
+          const pk = `${cand[i]}||${rotatableRoles[i]}`;
+          if (!covered.has(pk)) newPairs++;
+          const u = counts[pk] || 0;
+          if (u > maxUse) maxUse = u;
+          sumUse += u;
+        }
+      }
+
+      const vis = visited.has(ck) ? 1 : 0;
+      const score = [repeats, -newPairs, vis, maxUse, sumUse, -shiftMatches];
+
+      if (!bestScore || score.some((v, idx) => v !== bestScore[idx] && v < bestScore[idx] && score.slice(0, idx).every((sv, sIdx) => sv === bestScore[sIdx]))) {
+        bestScore = score;
+        bestCand = cand;
+      }
+    }
+
+    if (!bestCand || bestCand.join("||") === startKey) break;
+
+    cycle.push(bestCand);
+    visited.add(bestCand.join("||"));
+    for (let i = 0; i < n; i++) {
+      if (bestCand[i] && bestCand[i] !== "Frei") {
+        const pk = `${bestCand[i]}||${rotatableRoles[i]}`;
+        covered.add(pk);
+        counts[pk] = (counts[pk] || 0) + 1;
+      }
+    }
+  }
+
+  return cycle.map(toFullAssignment);
 };
 
 const getAssignmentsAtStep = (stepDelta) => {
@@ -2577,31 +2783,11 @@ const getAssignmentsAtStep = (stepDelta) => {
     return state.rotationFrequency === 'paused' ? { ...state.functionAssignments } : base;
   }
 
-  if (stepDelta > 0) {
-    let cur = base;
-    const capped = Math.min(stepDelta, 366);
-    for (let i = 0; i < capped; i++) {
-      cur = advanceAssignmentsOneStep(cur);
-    }
-    return cur;
-  }
+  const cycle = buildRotationCycle(base);
+  if (!cycle || cycle.length === 0) return base;
 
-  const history = [base];
-  let cur = base;
-  let cycleLen = 0;
-  for (let i = 1; i <= 36; i++) {
-    cur = advanceAssignmentsOneStep(cur);
-    if (JSON.stringify(cur) === JSON.stringify(base)) {
-      cycleLen = i;
-      break;
-    }
-    history.push(cur);
-  }
-  if (cycleLen > 0) {
-    const idx = ((stepDelta % cycleLen) + cycleLen) % cycleLen;
-    return { ...history[idx] };
-  }
-  return base;
+  const idx = ((stepDelta % cycle.length) + cycle.length) % cycle.length;
+  return { ...cycle[idx] };
 };
 
 const rotateFunctions = (isAuto = false) => {
@@ -2610,7 +2796,19 @@ const rotateFunctions = (isAuto = false) => {
     if (!isAuto) addToast("Zu wenige Rollen für eine Rotation ausgewählt!");
     return;
   }
-  const nextAssignments = advanceAssignmentsOneStep(state.functionAssignments);
+
+  // Aktuellen Stand im Zyklus suchen und zum nächsten Zyklusschritt wechseln
+  let cycle = buildRotationCycle(state.rotationAnchorAssignments);
+  let curIdx = cycle.findIndex(stepObj =>
+    rotatableRoleNames.every(r => stepObj[r] === state.functionAssignments[r])
+  );
+
+  if (curIdx === -1) {
+    cycle = buildRotationCycle(state.functionAssignments);
+    curIdx = 0;
+  }
+
+  const nextAssignments = cycle.length > 1 ? cycle[(curIdx + 1) % cycle.length] : cycle[0];
   const changed = rotatableRoleNames.some(r => nextAssignments[r] !== state.functionAssignments[r]);
 
   if (changed) {
@@ -3116,7 +3314,7 @@ export function useAblaufState() {
           }
         }
 
-        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER (bereinigt auch abgelaufene Krankmeldungen)
+        // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER
         if (state.lastResetDate && state.lastResetDate !== dateStr) {
           const resetDateObj = new Date(state.lastResetDate);
           const resetDayShort = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][resetDateObj.getDay()];
