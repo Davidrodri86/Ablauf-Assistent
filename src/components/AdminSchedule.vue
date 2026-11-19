@@ -395,10 +395,9 @@ watch(() => state.rotationFrequency, () => {
               <select
                 v-model="state.functionAssignments[role]"
                 @change="saveState"
-                class="text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
+                class="w-36 text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                 :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
               >
-                <!-- GESPERRTE ROLLEN AUSGRAUEN -->
                 <option
                   v-for="emp in realMfas"
                   :key="emp"
@@ -410,7 +409,7 @@ watch(() => state.rotationFrequency, () => {
                 </option>
                 <option value="Frei">Frei</option>
               </select>
-              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.951l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
               </div>
             </div>
@@ -443,10 +442,9 @@ watch(() => state.rotationFrequency, () => {
                 <select
                   v-model="state.functionAssignments[role]"
                   @change="saveState"
-                  class="text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
+                  class="w-36 text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                   :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
                 >
-                  <!-- GESPERRTE ROLLEN AUSGRAUEN -->
                   <option
                     v-for="emp in realMfas"
                     :key="emp"
@@ -458,7 +456,7 @@ watch(() => state.rotationFrequency, () => {
                   </option>
                   <option value="Frei">Frei</option>
                 </select>
-                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
+                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
                   <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.951l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
                 </div>
               </div>
