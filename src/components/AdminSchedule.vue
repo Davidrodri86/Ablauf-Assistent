@@ -398,7 +398,16 @@ watch(() => state.rotationFrequency, () => {
                 class="text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                 :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
               >
-                <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
+                <!-- GESPERRTE ROLLEN AUSGRAUEN -->
+                <option
+                  v-for="emp in realMfas"
+                  :key="emp"
+                  :value="emp"
+                  :disabled="isAllowedRoleConflict(emp, role)"
+                  :class="isAllowedRoleConflict(emp, role) ? 'text-slate-400 line-through bg-slate-50' : 'text-slate-900 bg-white'"
+                >
+                  {{ emp }}{{ isAllowedRoleConflict(emp, role) ? ' (Gesperrt)' : '' }}
+                </option>
                 <option value="Frei">Frei</option>
               </select>
               <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
@@ -437,7 +446,16 @@ watch(() => state.rotationFrequency, () => {
                   class="text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                   :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
                 >
-                  <option v-for="emp in realMfas" :key="emp" :value="emp">{{ emp }}</option>
+                  <!-- GESPERRTE ROLLEN AUSGRAUEN -->
+                  <option
+                    v-for="emp in realMfas"
+                    :key="emp"
+                    :value="emp"
+                    :disabled="isAllowedRoleConflict(emp, role)"
+                    :class="isAllowedRoleConflict(emp, role) ? 'text-slate-400 line-through bg-slate-50' : 'text-slate-900 bg-white'"
+                  >
+                    {{ emp }}{{ isAllowedRoleConflict(emp, role) ? ' (Gesperrt)' : '' }}
+                  </option>
                   <option value="Frei">Frei</option>
                 </select>
                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
@@ -448,10 +466,6 @@ watch(() => state.rotationFrequency, () => {
           </template>
         </div>
       </template>
-
-      <div v-if="Object.keys(state.functionAssignments).some(role => isAllowedRoleConflict(state.functionAssignments[role], role))" class="mt-4 pl-2 text-xs font-bold text-rose-600 flex items-center gap-1.5 animate-pulse">
-        <span>⚠️</span> Achtung: Eine oder mehrere Zuweisungen verstoßen gegen die Dienstrollen-Sperren (siehe unten).
-      </div>
     </div>
 
     <!-- 4. JAHRES- & PERIODEN-MATRIX (JAN–DEZ / KW / TAGE) -->
@@ -639,7 +653,15 @@ watch(() => state.rotationFrequency, () => {
                           ? 'bg-amber-50 text-amber-900 border-amber-300'
                           : 'bg-slate-100/80 hover:bg-slate-200/80 text-slate-700 border-slate-200'"
                   >
-                    <option v-for="emp in realMfas" :key="emp" :value="emp" class="text-slate-900 bg-white">{{ emp }}</option>
+                    <option
+                      v-for="emp in realMfas"
+                      :key="emp"
+                      :value="emp"
+                      :disabled="isAllowedRoleConflict(emp, role)"
+                      :class="isAllowedRoleConflict(emp, role) ? 'text-slate-400 line-through bg-slate-50' : 'text-slate-900 bg-white'"
+                    >
+                      {{ emp }}{{ isAllowedRoleConflict(emp, role) ? ' (Gesperrt)' : '' }}
+                    </option>
                     <option value="Frei" class="text-slate-900 bg-white">Frei</option>
                   </select>
 
