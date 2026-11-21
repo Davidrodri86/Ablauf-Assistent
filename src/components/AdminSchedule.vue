@@ -20,6 +20,7 @@ const {
   saveState,
   rotateFunctions,
   setRotationFrequency,
+  setRotationMode,
   recalculateRotationFromCurrent,
   updateRotationOverride,
   clearRotationOverride,
@@ -78,6 +79,18 @@ const isSickLeaveActiveToday = (entry) => {
   return todayStr >= entry.startDate && todayStr <= entry.endDate;
 };
 
+const handleCurrentAssignmentChange = (role) => {
+  if (state.rotationMode === 'manual') {
+    const currentCol = rotationMatrixData.value.columns.find(c => c.isCurrent);
+    if (currentCol) {
+      if (!state.rotationOverrides) state.rotationOverrides = {};
+      if (!state.rotationOverrides[currentCol.key]) state.rotationOverrides[currentCol.key] = {};
+      state.rotationOverrides[currentCol.key][role] = state.functionAssignments[role];
+    }
+  }
+  saveState();
+};
+
 const shiftDailyMonth = (dir) => {
   let m = rotationViewMonth.value + dir;
   let y = rotationViewYear.value;
@@ -125,69 +138,90 @@ watch(() => state.rotationFrequency, () => {
       </div>
       <div class="flex-grow">
         <h3 class="text-xl font-black text-slate-800 tracking-tight">Dienstplanung, Rotation & Jahresübersicht</h3>
-        <p class="text-sm font-medium text-slate-500 mt-0.5">Steuere den Rotations-Rhythmus, Krankmeldungen und die Jahresplanung.</p>
+        <p class="text-sm font-medium text-slate-500 mt-0.5">Steuere den Rotations-Modus, Krankmeldungen und die Jahresplanung.</p>
       </div>
     </div>
 
-    <!-- 1. ROTATIONS-RHYTHMUS & STEUERUNG -->
+    <!-- 1. ROTATIONS-MODUS (1. INTERVALL -> 2. AUTOMATISCHE ODER MANUELLE ZUORDNUNG) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 relative overflow-hidden">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-500"></div>
 
-      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pl-2 mb-5">
-        <div>
-          <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-            <span>⚙️</span> Rotations-Rhythmus & Modus
-          </h4>
-          <p class="text-xs font-medium text-slate-500 mt-1">
-            Lege fest, ob die Rollen monatlich, wöchentlich oder täglich wechseln – oder pausiere die Rotation für manuelle Einteilung.
-          </p>
+      <div class="pl-2 mb-5">
+        <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+          <span>⚙️</span> Rotations-Modus
+        </h4>
+        <p class="text-xs font-medium text-slate-500 mt-1">
+          Wähle zuerst das Intervall (Monatlich, Wöchentlich oder Täglich) und anschließend, ob die Rollen automatisch rotieren oder manuell in der Rotationsübersicht verteilt werden sollen.
+        </p>
+      </div>
+
+      <!-- ZWEISTUFIGE AUSWAHL -->
+      <div class="pl-2 mb-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- SCHRITT 1: INTERVALL -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">1. Rotations-Intervall:</span>
+          <div class="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              @click.prevent="setRotationFrequency('monthly')"
+              :class="state.rotationFrequency === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex-1 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>🗓️</span> <span>Monatlich</span>
+            </button>
+            <button
+              type="button"
+              @click.prevent="setRotationFrequency('weekly')"
+              :class="state.rotationFrequency === 'weekly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex-1 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>📆</span> <span>Wöchentlich</span>
+            </button>
+            <button
+              type="button"
+              @click.prevent="setRotationFrequency('daily')"
+              :class="state.rotationFrequency === 'daily' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex-1 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>☀️</span> <span>Täglich</span>
+            </button>
+          </div>
         </div>
 
-        <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0">
-          <button
-            type="button"
-            @click.prevent="setRotationFrequency('monthly')"
-            :class="state.rotationFrequency === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
-            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>🗓️</span> <span>Monatsweise</span>
-          </button>
-          <button
-            type="button"
-            @click.prevent="setRotationFrequency('weekly')"
-            :class="state.rotationFrequency === 'weekly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
-            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>📆</span> <span>Wochenweise</span>
-          </button>
-          <button
-            type="button"
-            @click.prevent="setRotationFrequency('daily')"
-            :class="state.rotationFrequency === 'daily' ? 'bg-sky-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
-            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>☀️</span> <span>Tagesweise</span>
-          </button>
-          <button
-            type="button"
-            @click.prevent="setRotationFrequency('paused')"
-            :class="state.rotationFrequency === 'paused' ? 'bg-amber-500 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-white hover:text-slate-900'"
-            class="px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>⏸️</span> <span>Pausiert / Manuell</span>
-          </button>
+        <!-- SCHRITT 2: ZUORDNUNGSART -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">2. Zuordnung:</span>
+          <div class="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              @click.prevent="setRotationMode('auto')"
+              :class="state.rotationMode === 'auto' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex-1 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>✨</span> <span>Automatische Zuordnung</span>
+            </button>
+            <button
+              type="button"
+              @click.prevent="setRotationMode('manual')"
+              :class="state.rotationMode === 'manual' ? 'bg-amber-500 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex-1 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>✍️</span> <span>Manuelle Zuordnung</span>
+            </button>
+          </div>
         </div>
       </div>
 
+      <!-- HINWEIS BEI MANUELLER ZUORDNUNG -->
       <div
-        v-if="state.rotationFrequency === 'paused'"
+        v-if="state.rotationMode === 'manual'"
         class="ml-2 mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2.5"
       >
-        <span class="text-base">⏸️</span>
-        <span>Die automatische Rotation ist pausiert. Alle Rollen bleiben eingefroren, bis du sie manuell änderst oder die Rotation wieder aktivierst.</span>
+        <span class="text-base">✍️</span>
+        <span>Manuelle Zuordnung aktiv: Du kannst die Rollen in der Rotationsübersicht unten für jeden Zeitraum frei per Auswahlfeld verteilen.</span>
       </div>
 
-      <div class="pl-2 pt-4 border-t border-slate-100">
+      <div v-if="state.rotationMode === 'auto'" class="pl-2 pt-4 border-t border-slate-100">
         <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">
           Teilnehmende Rollen an der Rotation (abgewählte Rollen bleiben fest besetzt):
         </span>
@@ -352,7 +386,7 @@ watch(() => state.rotationFrequency, () => {
           <p class="text-xs text-slate-500 mt-1 font-medium">Aktive Rollenverteilung im aktuellen Zeitraum.</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="state.rotationMode === 'auto'" class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             @click.prevent="rotateFunctions(false)"
@@ -369,6 +403,12 @@ watch(() => state.rotationFrequency, () => {
             <span>✨</span> <span>Ab aktuellem Stand neu berechnen</span>
           </button>
         </div>
+        <span
+          v-else
+          class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-black"
+        >
+          ✍️ Manuelle Zuordnung aktiv
+        </span>
       </div>
 
       <!-- TEIL A: Rotierende Rollen -->
@@ -394,7 +434,7 @@ watch(() => state.rotationFrequency, () => {
             <div class="relative shrink-0">
               <select
                 v-model="state.functionAssignments[role]"
-                @change="saveState"
+                @change="handleCurrentAssignmentChange(role)"
                 class="w-36 text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                 :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
               >
@@ -441,7 +481,7 @@ watch(() => state.rotationFrequency, () => {
               <div class="relative shrink-0">
                 <select
                   v-model="state.functionAssignments[role]"
-                  @change="saveState"
+                  @change="handleCurrentAssignmentChange(role)"
                   class="w-36 text-sm font-black bg-white border rounded-xl pl-4 pr-8 py-2 outline-none appearance-none cursor-pointer shadow-sm transition-shadow focus:ring-2 focus:ring-amber-500"
                   :class="isAllowedRoleConflict(mfa, role) ? 'text-rose-700 border-rose-300' : 'text-slate-800 border-slate-200'"
                 >
@@ -474,7 +514,7 @@ watch(() => state.rotationFrequency, () => {
         <div>
           <h3 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
             <span>🔮</span>
-            <span v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'">
+            <span v-if="state.rotationFrequency === 'monthly'">
               Jahres-Rotation {{ rotationViewYear }} (Januar – Dezember)
             </span>
             <span v-else-if="state.rotationFrequency === 'weekly'">
@@ -485,7 +525,12 @@ watch(() => state.rotationFrequency, () => {
             </span>
           </h3>
           <p class="text-xs font-medium text-slate-500 mt-1">
-            Fokus auf den aktuellen Zeitraum. Klicke auf ein Kürzel, um eine manuelle Einzel-Ausnahme einzutragen.
+            <template v-if="state.rotationMode === 'manual'">
+              Manuelle Zuordnung: Wähle für jeden Zeitraum direkt die gewünschte MFA pro Rolle aus.
+            </template>
+            <template v-else>
+              Fokus auf den aktuellen Zeitraum. Klicke auf ein Kürzel, um eine manuelle Einzel-Ausnahme einzutragen.
+            </template>
           </p>
         </div>
 
@@ -499,7 +544,7 @@ watch(() => state.rotationFrequency, () => {
           </button>
 
           <div
-            v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'"
+            v-if="state.rotationFrequency === 'monthly'"
             class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
           >
             <button
@@ -608,7 +653,7 @@ watch(() => state.rotationFrequency, () => {
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-black text-slate-800 truncate" :title="role">{{ role }}</span>
                   <span
-                    v-if="state.rotatableRoles[role] === false"
+                    v-if="state.rotationMode === 'auto' && state.rotatableRoles[role] === false"
                     class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0"
                     title="Statische Rolle ohne Rotation"
                   >
@@ -647,7 +692,7 @@ watch(() => state.rotationFrequency, () => {
                       ? 'bg-rose-50 text-rose-700 border-rose-300'
                       : col.isCurrent
                         ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
-                        : col.overriddenRoles[role]
+                        : (state.rotationMode === 'auto' && col.overriddenRoles[role])
                           ? 'bg-amber-50 text-amber-900 border-amber-300'
                           : 'bg-slate-100/80 hover:bg-slate-200/80 text-slate-700 border-slate-200'"
                   >
@@ -664,7 +709,7 @@ watch(() => state.rotationFrequency, () => {
                   </select>
 
                   <button
-                    v-if="col.overriddenRoles[role]"
+                    v-if="state.rotationMode === 'auto' && col.overriddenRoles[role]"
                     type="button"
                     @click.prevent="clearRotationOverride(col.key, role)"
                     class="absolute -top-1.5 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow-xs hover:bg-rose-600 cursor-pointer"
@@ -683,7 +728,7 @@ watch(() => state.rotationFrequency, () => {
         <span class="flex items-center gap-1.5">
           <span class="w-3 h-3 rounded bg-sky-600 inline-block"></span> Aktueller Zeitraum
         </span>
-        <span class="flex items-center gap-1.5">
+        <span v-if="state.rotationMode === 'auto'" class="flex items-center gap-1.5">
           <span class="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block"></span> Manuelle Einzel-Ausnahme (× zum Zurücksetzen)
         </span>
         <span class="flex items-center gap-1.5">

@@ -361,7 +361,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   <div class="text-sm font-bold text-slate-500 italic py-4 text-center bg-slate-100 rounded-xl border border-dashed border-slate-300">Schicht beendet 🏠</div>
                 </template>
                 <template v-else>
-                  <!-- HINWEIS BEI OFFENER KRANKMELDUNG OHNE FESTE VERTRETUNG -->
                   <div
                     v-if="getMfaRadarStatus(mfa)?.isSick && !getMfaRadarStatus(mfa)?.hasSubstitute"
                     class="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-black flex items-center justify-between gap-2"
@@ -810,7 +809,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
               </div>
               <div>
                 <h3 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight">
-                  <span v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'">
+                  <span v-if="state.rotationFrequency === 'monthly'">
                     Jahres-Dienstplan {{ rotationViewYear }} (Jan – Dez)
                   </span>
                   <span v-else-if="state.rotationFrequency === 'weekly'">
@@ -836,7 +835,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
               </button>
 
               <div
-                v-if="state.rotationFrequency === 'monthly' || state.rotationFrequency === 'paused'"
+                v-if="state.rotationFrequency === 'monthly'"
                 class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200"
               >
                 <button
@@ -965,7 +964,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-xs font-black text-slate-800 truncate" :title="role">{{ role }}</span>
                       <span
-                        v-if="state.rotatableRoles[role] === false"
+                        v-if="state.rotationMode === 'auto' && state.rotatableRoles[role] === false"
                         class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0"
                       >
                         Fix

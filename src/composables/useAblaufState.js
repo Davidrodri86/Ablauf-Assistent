@@ -22,7 +22,8 @@ const state = reactive({
   handoverRules: [],
   handoverNotificationsSent: {},
   rotatableRoles: {},
-  rotationFrequency: "monthly", // 'monthly' | 'weekly' | 'daily' | 'paused'
+  rotationFrequency: "monthly", // 'monthly' | 'weekly' | 'daily'
+  rotationMode: "auto",         // 'auto' | 'manual'
   rotationAnchorAssignments: {},
   rotationAnchorDate: "",
   rotationOverrides: {},
@@ -129,8 +130,17 @@ const enforceSystemTemplates = () => {
   if (!state.handoverNotificationsSent) state.handoverNotificationsSent = {};
   if (!state.rotatableRoles) state.rotatableRoles = {};
   if (!state.rotationOverrides) state.rotationOverrides = {};
-  if (!['monthly', 'weekly', 'daily', 'paused'].includes(state.rotationFrequency)) {
+
+  // Migration vom alten 'paused'-Zustand auf das neue zweistufige Modell
+  if (state.rotationFrequency === 'paused') {
     state.rotationFrequency = 'monthly';
+    state.rotationMode = 'manual';
+  }
+  if (!['monthly', 'weekly', 'daily'].includes(state.rotationFrequency)) {
+    state.rotationFrequency = 'monthly';
+  }
+  if (!['auto', 'manual'].includes(state.rotationMode)) {
+    state.rotationMode = 'auto';
   }
 
   Object.keys(state.customizableSchedules).forEach(role => {
@@ -387,6 +397,7 @@ const finalizeSetup = (setupData) => {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   state.rotationFrequency = "monthly";
+  state.rotationMode = "auto";
   state.rotationAnchorAssignments = { ...state.functionAssignments };
   state.rotationAnchorDate = todayStr;
   state.rotationOverrides = {};
@@ -968,7 +979,7 @@ const exportSystemBackup = () => {
   try {
     const backupData = {
       app: "Ablauf-Assistent",
-      version: "2.3",
+      version: "2.4",
       exportDate: new Date().toISOString(),
       practiceName: state.practiceName || "Praxis",
       payload: {
@@ -981,6 +992,7 @@ const exportSystemBackup = () => {
         handoverRules: state.handoverRules,
         rotatableRoles: state.rotatableRoles,
         rotationFrequency: state.rotationFrequency,
+        rotationMode: state.rotationMode,
         rotationAnchorAssignments: state.rotationAnchorAssignments,
         rotationAnchorDate: state.rotationAnchorDate,
         rotationOverrides: state.rotationOverrides,
@@ -1044,7 +1056,7 @@ const importSystemBackup = (event) => {
       confirmModal.onConfirm = () => {
         const keysToRestore = [
           'isSetupComplete', 'practiceName', 'overtimeBeepInterval', 'roomsConfig', 'failCategories',
-          'holidays', 'handoverRules', 'rotatableRoles', 'rotationFrequency',
+          'holidays', 'handoverRules', 'rotatableRoles', 'rotationFrequency', 'rotationMode',
           'rotationAnchorAssignments', 'rotationAnchorDate', 'rotationOverrides', 'sickLeaves',
           'extraTaskRules', 'specialTasks', 'customTasks', 'employeeData', 'functionAssignments', 'allowedRoles',
           'weeklyAttendance', 'earlyFeierabend', 'customizableSchedules', 'employeeDaySchedules'
@@ -2500,7 +2512,7 @@ const countWorkingDaysBetween = (startDateObj, endDateObj) => {
 };
 
 // Erzeugt den vollständigen, fairen Rotations-Zyklus ab einem Ausgangsstand,
-// sodass jede MFA ALLE für sie freigegebenen Rollen durchläuft (ohne 3er-Sackgassen).
+// sodass jede MFA ALLE für sie freigegebenen Rollen durchläuft.
 const buildRotationCycle = (customAnchorMap = null) => {
   const allRoles = Object.keys(state.functionAssignments);
   const base = {};
@@ -2582,7 +2594,6 @@ const buildRotationCycle = (customAnchorMap = null) => {
     }
   }
 
-  // Erreichbare (MFA, Rolle)-Paare bestimmen, damit jede MFA alle ihre erlaubten Rollen durchläuft
   const reachablePairs = new Set();
   if (validStates.length > 0) {
     validStates.forEach(st => {
@@ -2602,7 +2613,7 @@ const buildRotationCycle = (customAnchorMap = null) => {
     });
   }
 
-  // 3. Ausbalancierte Zyklus-Suche (0 direkte Wiederholungen + 100 % Abdeckung aller erlaubten Rollen)
+  // 3. Ausbalancierte Zyklus-Suche
   if (n <= 6 && validStates.length > 1) {
     const canAvoidRepeats = uniqueMfas.every(m => {
       const allowedCount = rotatableRoles.filter(r => state.allowedRoles[m]?.[r] !== false).length;
@@ -2694,7 +2705,7 @@ const buildRotationCycle = (customAnchorMap = null) => {
     }
   }
 
-  // 4. Allgemeiner Mehr-Schritt-Builder (Fallback für n > 6 oder stark eingeschränkte Einzelrollen)
+  // 4. Allgemeiner Mehr-Schritt-Builder (Fallback)
   const cycle = [startTuple];
   const visited = new Set([startTuple.join("||")]);
   const covered = new Set();
@@ -2774,14 +2785,16 @@ const buildRotationCycle = (customAnchorMap = null) => {
 };
 
 const getAssignmentsAtStep = (stepDelta) => {
+  if (state.rotationMode === 'manual') {
+    return { ...state.functionAssignments };
+  }
+
   const base = {};
   Object.keys(state.functionAssignments).forEach(role => {
     base[role] = state.rotationAnchorAssignments?.[role] ?? state.functionAssignments[role] ?? "Frei";
   });
 
-  if (state.rotationFrequency === 'paused' || stepDelta === 0) {
-    return state.rotationFrequency === 'paused' ? { ...state.functionAssignments } : base;
-  }
+  if (stepDelta === 0) return base;
 
   const cycle = buildRotationCycle(base);
   if (!cycle || cycle.length === 0) return base;
@@ -2797,7 +2810,6 @@ const rotateFunctions = (isAuto = false) => {
     return;
   }
 
-  // Aktuellen Stand im Zyklus suchen und zum nächsten Zyklusschritt wechseln
   let cycle = buildRotationCycle(state.rotationAnchorAssignments);
   let curIdx = cycle.findIndex(stepObj =>
     rotatableRoleNames.every(r => stepObj[r] === state.functionAssignments[r])
@@ -2821,10 +2833,10 @@ const rotateFunctions = (isAuto = false) => {
 };
 
 const setRotationFrequency = (freq) => {
-  if (!['monthly', 'weekly', 'daily', 'paused'].includes(freq)) return;
+  if (!['monthly', 'weekly', 'daily'].includes(freq)) return;
   state.rotationFrequency = freq;
   const now = new Date();
-  if (freq !== 'paused') {
+  if (state.rotationMode === 'auto') {
     state.rotationAnchorAssignments = { ...state.functionAssignments };
     state.rotationAnchorDate = formatIsoDate(now);
     state.rotationOverrides = {};
@@ -2835,12 +2847,26 @@ const setRotationFrequency = (freq) => {
   saveState();
 
   const labels = {
-    monthly: "Monatsweise Rotation aktiviert",
-    weekly: "Wochenweise Rotation aktiviert",
-    daily: "Tagesweise Rotation aktiviert",
-    paused: "Rotation pausiert (manueller Modus)"
+    monthly: "Intervall auf Monatlich gesetzt",
+    weekly: "Intervall auf Wöchentlich gesetzt",
+    daily: "Intervall auf Täglich gesetzt"
   };
   addToast(labels[freq]);
+};
+
+const setRotationMode = (mode) => {
+  if (!['auto', 'manual'].includes(mode)) return;
+  state.rotationMode = mode;
+  const now = new Date();
+  if (mode === 'auto') {
+    state.rotationAnchorAssignments = { ...state.functionAssignments };
+    state.rotationAnchorDate = formatIsoDate(now);
+    state.rotationOverrides = {};
+    addToast("Automatische Zuordnung aktiviert ✨");
+  } else {
+    addToast("Manuelle Zuordnung aktiviert – Rollen können jetzt pro Zeitraum frei verteilt werden ✍️");
+  }
+  saveState();
 };
 
 const recalculateRotationFromCurrent = () => {
@@ -2862,13 +2888,14 @@ const resetRotationViewToCurrent = () => {
 const rotationMatrixData = computed(() => {
   try {
     const freq = state.rotationFrequency || 'monthly';
+    const mode = state.rotationMode || 'auto';
     const now = realTime.value;
     const todayStr = getTodayDateString();
     const anchorDate = parseIsoDate(state.rotationAnchorDate || todayStr);
     const allRoles = Object.keys(state.functionAssignments);
     const columns = [];
 
-    if (freq === 'monthly' || freq === 'paused') {
+    if (freq === 'monthly') {
       const monthNames = ["JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"];
       const year = rotationViewYear.value;
 
@@ -2990,11 +3017,12 @@ const rotationMatrixData = computed(() => {
 
     return {
       frequency: freq,
+      mode,
       roles: allRoles,
       columns
     };
   } catch (e) {
-    return { frequency: 'monthly', roles: [], columns: [] };
+    return { frequency: 'monthly', mode: 'auto', roles: [], columns: [] };
   }
 });
 
@@ -3020,7 +3048,7 @@ const updateRotationOverride = (overrideKey, role, mfa) => {
   }
 
   saveState();
-  addToast("Einzel-Ausnahme gespeichert!");
+  addToast(state.rotationMode === 'manual' ? "Manuelle Zuweisung gespeichert!" : "Einzel-Ausnahme gespeichert!");
 };
 
 const clearRotationOverride = (overrideKey, role) => {
@@ -3269,18 +3297,26 @@ export function useAblaufState() {
         const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}`;
         const dayShortNow = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][now.getDay()];
 
-        // AUTOMATISCHE ROTATION NACH GEWÄHLTEM RHYTHMUS (MONAT / WOCHE / TAG)
-        if (state.rotationFrequency && state.rotationFrequency !== 'paused') {
-          let periodKey = monthStr;
-          if (state.rotationFrequency === 'weekly') {
-            periodKey = getIsoWeekInfo(now).key;
-          } else if (state.rotationFrequency === 'daily') {
-            periodKey = dateStr;
-          }
+        // PERIODENWECHSEL: AUTOMATISCH ODER MANUELL GEPLANTEN STAND AKTIVIEREN
+        let periodKey = monthStr;
+        if (state.rotationFrequency === 'weekly') {
+          periodKey = getIsoWeekInfo(now).key;
+        } else if (state.rotationFrequency === 'daily') {
+          periodKey = dateStr;
+        }
 
-          const isDayOpen = state.rotationFrequency !== 'daily' || !isPracticeClosedDate(dateStr, dayShortNow).closed;
+        const isDayOpen = state.rotationFrequency !== 'daily' || !isPracticeClosedDate(dateStr, dayShortNow).closed;
 
-          if (isDayOpen && state.lastRotationPeriodKey && state.lastRotationPeriodKey !== periodKey) {
+        if (isDayOpen && state.lastRotationPeriodKey && state.lastRotationPeriodKey !== periodKey) {
+          if (state.rotationMode === 'manual') {
+            if (state.rotationOverrides?.[periodKey]) {
+              Object.keys(state.rotationOverrides[periodKey]).forEach(role => {
+                if (state.functionAssignments[role] !== undefined) {
+                  state.functionAssignments[role] = state.rotationOverrides[periodKey][role];
+                }
+              });
+            }
+          } else {
             const anchorDate = parseIsoDate(state.rotationAnchorDate || dateStr);
             let stepDelta = 0;
             if (state.rotationFrequency === 'monthly') {
@@ -3307,11 +3343,11 @@ export function useAblaufState() {
                 state.functionAssignments[role] = computedNext[role];
               }
             });
-
-            state.lastRotationPeriodKey = periodKey;
-            state.lastRotationMonth = monthStr;
-            saveState();
           }
+
+          state.lastRotationPeriodKey = periodKey;
+          state.lastRotationMonth = monthStr;
+          saveState();
         }
 
         // LÜCKENLOSER TAGESWECHSEL-ARCHIVIERER
@@ -3533,6 +3569,7 @@ export function useAblaufState() {
     triggerSetupWizard,
     rotateFunctions,
     setRotationFrequency,
+    setRotationMode,
     recalculateRotationFromCurrent,
     clearRotationOverride,
     resetRotationViewToCurrent,
