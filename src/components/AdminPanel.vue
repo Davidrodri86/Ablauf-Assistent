@@ -21,11 +21,10 @@ const openPanels = reactive({
 });
 
 const {
+  state,
   openReport,
   monthlyKPIs,
-  realMfas,
-  customizableSchedules,
-  extraTaskRules
+  realMfas
 } = useAblaufState();
 
 onMounted(() => {
@@ -62,18 +61,21 @@ onMounted(() => {
         </div>
       </button>
 
-      <div v-show="openPanels.auswertung" class="p-6 pl-8 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h4 class="text-sm font-black text-slate-800">Qualitätsmanagement-Auswertung & Archiv</h4>
-          <p class="text-xs font-semibold text-slate-500 mt-0.5">Monatsquoten, Engpässe und Tagesprotokolle als PDF drucken oder als CSV exportieren.</p>
+      <div v-show="openPanels.auswertung" class="p-6 pl-8 border-t border-slate-100 bg-slate-50/40">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-500"></div>
+          <div class="pl-2">
+            <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Qualitätsmanagement-Auswertung & Archiv</h4>
+            <p class="text-xs font-medium text-slate-500 mt-1">Monatsquoten, Engpässe und Tagesprotokolle als PDF drucken oder als CSV exportieren.</p>
+          </div>
+          <button
+            type="button"
+            @click.prevent="openReport"
+            class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-black tracking-wide py-3 px-6 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <span>📈</span> <span>QM-Dashboard & PDF-Export öffnen</span>
+          </button>
         </div>
-        <button
-          type="button"
-          @click.prevent="openReport"
-          class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white text-sm font-black tracking-wide py-3 px-6 rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer shrink-0"
-        >
-          <span>📈</span> <span>QM-Dashboard & PDF-Export öffnen</span>
-        </button>
       </div>
     </div>
 
@@ -128,7 +130,7 @@ onMounted(() => {
 
         <div class="flex items-center gap-3 shrink-0">
           <span class="hidden sm:inline-flex px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-black tracking-wide border border-slate-200">
-            {{ Object.keys(customizableSchedules || {}).length }} Rollen
+            {{ Object.keys(state.customizableSchedules || {}).length }} Rollen
           </span>
           <span class="text-slate-400 text-sm font-bold transition-transform duration-300 w-6 text-center" :class="{ 'rotate-180': openPanels.arbeitsablaeufe }">▼</span>
         </div>
@@ -159,7 +161,7 @@ onMounted(() => {
 
         <div class="flex items-center gap-3 shrink-0">
           <span class="hidden sm:inline-flex px-3 py-1 rounded-lg bg-fuchsia-50 text-fuchsia-800 text-[11px] font-black tracking-wide border border-fuchsia-200">
-            {{ extraTaskRules?.length || 0 }} Regeln aktiv
+            {{ (state.extraTaskRules || []).length + (state.handoverRules || []).length }} Regeln aktiv
           </span>
           <span class="text-slate-400 text-sm font-bold transition-transform duration-300 w-6 text-center" :class="{ 'rotate-180': openPanels.spezialplaene }">▼</span>
         </div>
