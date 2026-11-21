@@ -9,7 +9,6 @@ import { useAblaufState } from '../composables/useAblaufState';
 
 const {
   state,
-  roomsConfig,
   newRoom,
   addRoom,
   deleteRoom,
@@ -23,11 +22,10 @@ const {
   triggerResetProgress,
   triggerSetupWizard,
   exportSystemBackup,
-  importSystemBackup,
-  saveState
+  importSystemBackup
 } = useAblaufState();
 
-// Alle Einstellungs-Bereiche starten standardmäßig zugeklappt
+// Alle Einstellungs-Unterreiter starten standardmäßig zugeklappt
 const openSections = reactive({
   software: false,
   raeume: false,
@@ -36,7 +34,6 @@ const openSections = reactive({
   dangerZone: false
 });
 
-// Referenz auf das versteckte Datei-Eingabeelement für den Backup-Import
 const fileInputRef = ref(null);
 
 const triggerFileInput = () => {
@@ -127,21 +124,8 @@ const restartServer = async () => {
 
 <template>
   <div class="space-y-4 animate-fade-in">
-    
-    <!-- HEADER -->
-    <div class="flex items-center gap-4 mb-2 pb-2">
-      <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center text-2xl shadow-inner shrink-0">
-        ⚙️
-      </div>
-      <div class="flex-grow">
-        <h3 class="text-xl font-black text-slate-800 tracking-tight">Verwaltung & System</h3>
-        <p class="text-sm font-medium text-slate-500 mt-0.5">Konfiguriere Räume, Gründe, Feiertage, Updates und Datensicherungen.</p>
-      </div>
-    </div>
 
-    <!-- ========================================================= -->
-    <!-- 1. SOFTWARE-UPDATES & SERVER-KONTROLLE                    -->
-    <!-- ========================================================= -->
+    <!-- 1. SOFTWARE-UPDATES & SERVER-KONTROLLE -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative transition-all">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-indigo-500"></div>
 
@@ -196,7 +180,6 @@ const restartServer = async () => {
           </div>
         </div>
 
-        <!-- Rückmeldung der manuellen Prüfung -->
         <div v-if="updateCheckResult" class="mt-4 p-4 rounded-2xl bg-white border border-sky-100 text-xs font-bold animate-fade-in">
           <div v-if="updateCheckResult.error" class="text-rose-600 flex items-center gap-2">
             <span>⚠️</span> {{ updateCheckResult.error }}
@@ -221,9 +204,7 @@ const restartServer = async () => {
       </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- 2. RÄUME VERWALTEN                                        -->
-    <!-- ========================================================= -->
+    <!-- 2. RÄUME VERWALTEN -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative transition-all">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-sky-500"></div>
 
@@ -268,9 +249,7 @@ const restartServer = async () => {
       </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- 3. GRÜNDE FÜR NICHT GESCHAFFTE AUFGABEN                   -->
-    <!-- ========================================================= -->
+    <!-- 3. GRÜNDE FÜR NICHT GESCHAFFTE AUFGABEN -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative transition-all">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-400"></div>
 
@@ -321,9 +300,7 @@ const restartServer = async () => {
       </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- 4. FEIERTAGE / SCHLIEßTAGE                                -->
-    <!-- ========================================================= -->
+    <!-- 4. FEIERTAGE / SCHLIEßTAGE -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative transition-all">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-400"></div>
 
@@ -384,9 +361,7 @@ const restartServer = async () => {
       </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- 5. DANGER ZONE & DATENSICHERUNG                           -->
-    <!-- ========================================================= -->
+    <!-- 5. DANGER ZONE & DATENSICHERUNG (GANZ UNTEN) -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative transition-all">
       <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-600"></div>
 
@@ -416,7 +391,6 @@ const restartServer = async () => {
       <div v-show="openSections.dangerZone" class="p-6 pl-7 border-t border-rose-100 bg-rose-50/60">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           
-          <!-- 1. TAGESFORTSCHRITT ZURÜCKSETZEN -->
           <div class="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm flex flex-col justify-between">
             <div>
               <h4 class="font-black text-slate-800 mb-1">Dienstplan zurücksetzen</h4>
@@ -427,7 +401,6 @@ const restartServer = async () => {
             </button>
           </div>
 
-          <!-- 2. SETUP-ASSISTENT NEU STARTEN -->
           <div class="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm flex flex-col justify-between">
             <div>
               <h4 class="font-black text-slate-800 mb-1">Setup-Assistent</h4>
@@ -438,7 +411,6 @@ const restartServer = async () => {
             </button>
           </div>
 
-          <!-- 3. SICHERUNG HERUNTERLADEN (EXPORT) -->
           <div class="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm flex flex-col justify-between">
             <div>
               <h4 class="font-black text-slate-800 mb-1">Sicherung erstellen</h4>
@@ -449,7 +421,6 @@ const restartServer = async () => {
             </button>
           </div>
 
-          <!-- 4. SICHERUNG WIEDERHERSTELLEN (IMPORT) -->
           <div class="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm flex flex-col justify-between">
             <div>
               <h4 class="font-black text-slate-800 mb-1">Sicherung wiederherstellen</h4>

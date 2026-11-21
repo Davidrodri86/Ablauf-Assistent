@@ -11,7 +11,7 @@ import AdminEmployees from './AdminEmployees.vue';
 import AdminSettings from './AdminSettings.vue';
 import AdminSpecialPlaner from './AdminSpecialPlaner.vue';
 
-// Alle 5 Bereiche starten beim Öffnen der Verwaltung sauber eingeklappt
+// Alle 5 Hauptbereiche starten beim Öffnen der Verwaltung sauber eingeklappt
 const openPanels = reactive({
   auswertung: false,
   dienstplanung: false,
@@ -170,7 +170,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 5. PRAXISFÜHRUNG -->
+    <!-- 5. PRAXISFÜHRUNG (MITARBEITER OBEN, DANGER ZONE GANZ UNTEN) -->
     <div class="bg-white rounded-3xl shadow-sm hover:shadow-md border border-slate-200 overflow-hidden transition-all duration-300 relative">
       <div class="absolute left-0 top-0 bottom-0 w-2 bg-amber-400"></div>
       <button
@@ -196,26 +196,11 @@ onMounted(() => {
         </div>
       </button>
 
-      <div v-show="openPanels.praxisfuhrung" class="p-6 pl-8 border-t border-slate-100 bg-slate-50/40 space-y-8">
+      <div v-show="openPanels.praxisfuhrung" class="p-6 pl-8 border-t border-slate-100 bg-slate-50/40 space-y-4">
+        <AdminEmployees />
         <AdminSettings />
-        <div class="pt-8 border-t border-slate-200">
-          <AdminEmployees />
-        </div>
       </div>
     </div>
 
   </div>
 </template>
-
-<style scoped>
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #334155;
-  border-radius: 20px;
-}
-</style>
