@@ -15,7 +15,7 @@ taskkill /f /im node.exe >nul 2>&1
 timeout /t 2 /nobreak >nul
 
 REM ========================================================
-REM 1. GIT-VERBINDUNG MIT PRIVATE-TOKEN EINRICHTEN
+REM 1. GIT-VERBINDUNG MIT READ-ONLY-TOKEN EINRICHTEN
 REM ========================================================
 echo [INFO] Richte sichere GitHub-Verbindung ein...
 if not exist ".git" (
@@ -23,9 +23,8 @@ if not exist ".git" (
 )
 git branch -M main
 
-REM Hinterlegt das Zugriffs-Token fest in der lokalen Git-Konfiguration
 git remote remove origin >nul 2>&1
-git remote add origin https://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@github.com/Davidrodri86/Ablauf-Assistent.git
+git remote add origin https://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@github.com/Davidrodri86/Ablauf-Assistent.git
 echo [OK] Authentifizierung erfolgreich hinterlegt.
 echo.
 
@@ -48,19 +47,18 @@ REM 3. GITHUB-UPDATE HERUNTERLADEN & STRUKTUR BEREINIGEN
 REM ========================================================
 echo [INFO] Lade neueste Version von GitHub herunter...
 git fetch origin main
-git reset --hard origin/main
-
 if %errorlevel% neq 0 (
-    echo [FEHLER] Git Update fehlgeschlagen.
+    echo [FEHLER] Verbindung zu GitHub fehlgeschlagen! Bitte Internetverbindung pruefen.
     if exist ".system_config.json.bak" copy /y ".system_config.json.bak" ".system_config.json" >nul
     if exist "praxis_db.json.bak" copy /y "praxis_db.json.bak" "praxis_db.json" >nul
     pause
     exit /b %errorlevel%
 )
 
+git checkout -B main origin/main
+git reset --hard origin/main
 git branch --set-upstream-to=origin/main main >nul 2>&1
 
-REM Falls das Repository im Unterordner Ablauf-Assistent-main liegt, nach oben entpacken
 if exist "Ablauf-Assistent-main\package.json" (
     echo [INFO] Entpacke Dateien in das Hauptverzeichnis...
     xcopy /e /y /i "Ablauf-Assistent-main\*" "." >nul
@@ -89,7 +87,7 @@ REM ========================================================
 REM 5. DEPENDENCIES & PRODUKTIONS-BUILD
 REM ========================================================
 echo [INFO] Aktualisiere System-Pakete...
-call npm install
+call npm install --no-audit --no-fund
 echo.
 
 echo [INFO] Erstelle optimierten Produktions-Build...
@@ -107,7 +105,6 @@ echo   Starte Server neu...
 echo ========================================================
 echo.
 
-REM Browser oeffnen und Server starten
 start "" "http://localhost:3000"
 start "Praxis-Server (Port 3000)" cmd /k "node server.js"
 exit

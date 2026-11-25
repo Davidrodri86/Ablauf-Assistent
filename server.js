@@ -1,6 +1,6 @@
 // ==============================================================================
 // DATEI: server.js
-// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT ANTI-CACHE & ASSET-SCHUTZ)
+// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT SELBSTHEILENDEM GITHUB-UPDATER)
 // ==============================================================================
 
 import express from 'express';
@@ -44,11 +44,12 @@ const io = new Server(httpServer, {
   }
 });
 
-// Pfade definieren
+// Pfade & Repository-Konfiguration
 const DB_FILE = path.join(__dirname, 'praxis_db.json');
 const LICENSE_FILE = path.join(__dirname, '.system_config.json');
 const BACKUP_DIR = path.join(__dirname, 'backups');
 const DIST_DIR = path.join(__dirname, 'dist');
+const GIT_REPO_URL = "https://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@github.com/Davidrodri86/Ablauf-Assistent.git";
 
 // Öffentlicher Schlüssel (SPKI / Ed25519)
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
@@ -290,10 +291,26 @@ function activateNewKey(keyString) {
 }
 
 // ==============================================================================
-// 6. GITHUB UPDATE-SERVICE
+// 6. SELBSTHEILENDER GITHUB UPDATE-SERVICE
 // ==============================================================================
 let isUpdateAvailable = false;
 let isUpdateInProgress = false;
+
+function ensureGitRepository(callback) {
+  const gitDir = path.join(__dirname, '.git');
+  const needsInit = !fs.existsSync(gitDir);
+
+  const setupCmd = needsInit
+    ? `git init && git branch -M main && git remote add origin "${GIT_REPO_URL}"`
+    : `git remote set-url origin "${GIT_REPO_URL}" || git remote add origin "${GIT_REPO_URL}"`;
+
+  exec(setupCmd, { cwd: __dirname }, (setupErr) => {
+    if (setupErr) {
+      return callback(setupErr, needsInit);
+    }
+    callback(null, needsInit);
+  });
+}
 
 function checkForGitUpdates(callback) {
   if (isUpdateInProgress) {
@@ -301,31 +318,57 @@ function checkForGitUpdates(callback) {
     return;
   }
 
-  exec('git fetch origin main', { cwd: __dirname }, (fetchErr) => {
-    if (fetchErr) {
-      if (typeof callback === 'function') callback({ updateAvailable: isUpdateAvailable, error: fetchErr.message });
+  ensureGitRepository((setupErr, wasFreshlyInitialized) => {
+    if (setupErr) {
+      if (typeof callback === 'function') {
+        callback({ updateAvailable: false, error: "Git nicht gefunden oder nicht initialisierbar: " + setupErr.message });
+      }
       return;
     }
 
-    exec('git rev-parse HEAD && git rev-parse origin/main', { cwd: __dirname }, (revErr, stdout) => {
-      if (revErr) {
-        if (typeof callback === 'function') callback({ updateAvailable: isUpdateAvailable });
+    exec('git fetch origin main', { cwd: __dirname }, (fetchErr) => {
+      if (fetchErr) {
+        if (typeof callback === 'function') {
+          callback({ updateAvailable: isUpdateAvailable, error: "GitHub-Abruf fehlgeschlagen: " + fetchErr.message });
+        }
         return;
       }
 
-      const hashes = stdout.trim().split(/\r?\n/).filter(Boolean);
-      if (hashes.length >= 2) {
-        const localHash = hashes[0].trim();
-        const remoteHash = hashes[1].trim();
-        const hasNewCommits = (localHash !== remoteHash);
-
-        isUpdateAvailable = hasNewCommits;
-        io.emit('update-status', { updateAvailable: isUpdateAvailable });
-
-        if (typeof callback === 'function') {
-          callback({ updateAvailable: isUpdateAvailable, localHash: localHash.slice(0, 7), remoteHash: remoteHash.slice(0, 7) });
+      exec('git rev-parse origin/main', { cwd: __dirname }, (remoteErr, remoteOut) => {
+        if (remoteErr) {
+          if (typeof callback === 'function') callback({ updateAvailable: false, error: remoteErr.message });
+          return;
         }
-      }
+        const remoteHash = remoteOut.trim();
+
+        exec('git rev-parse HEAD', { cwd: __dirname }, (localErr, localOut) => {
+          if (localErr || wasFreshlyInitialized) {
+            isUpdateAvailable = true;
+            io.emit('update-status', { updateAvailable: true });
+            if (typeof callback === 'function') {
+              callback({
+                updateAvailable: true,
+                localHash: "ZIP-Basis",
+                remoteHash: remoteHash.slice(0, 7)
+              });
+            }
+            return;
+          }
+
+          const localHash = localOut.trim();
+          const hasNewCommits = (localHash !== remoteHash);
+          isUpdateAvailable = hasNewCommits;
+          io.emit('update-status', { updateAvailable: isUpdateAvailable });
+
+          if (typeof callback === 'function') {
+            callback({
+              updateAvailable: isUpdateAvailable,
+              localHash: localHash.slice(0, 7),
+              remoteHash: remoteHash.slice(0, 7)
+            });
+          }
+        });
+      });
     });
   });
 }
@@ -368,7 +411,6 @@ function triggerServerRestart() {
   }
 }
 
-// Hilfsfunktion: Filtert virtuelle Adapter (WSL, Hyper-V, Docker) heraus
 function getNetworkIp() {
   try {
     const interfaces = os.networkInterfaces();
@@ -383,7 +425,6 @@ function getNetworkIp() {
 
       for (const iface of interfaces[name]) {
         if (iface.family === 'IPv4' && !iface.internal) {
-          // Standard-Praxisnetze (192.168.x.x oder 10.x.x.x) bevorzugen
           if (iface.address.startsWith('192.168.') || iface.address.startsWith('10.')) {
             return iface.address;
           }
@@ -447,8 +488,18 @@ io.on('connection', (socket) => {
     saveDatabaseAtomically(masterState);
   });
 
+  socket.on('check-update-now', (callback) => {
+    checkForGitUpdates((result) => {
+      if (typeof callback === 'function') callback(result);
+    });
+  });
+
   socket.on('trigger-update', () => {
     triggerUpdateExecution();
+  });
+
+  socket.on('trigger-restart', () => {
+    triggerServerRestart();
   });
 });
 
