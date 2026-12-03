@@ -1,6 +1,6 @@
 // ==============================================================================
 // DATEI: server.js
-// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT SELBSTHEILENDEM GITHUB-UPDATER)
+// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT VOLLAUTOMATISCHEM GITHUB-UPDATER)
 // ==============================================================================
 
 import express from 'express';
@@ -19,29 +19,21 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const httpServer = createServer(app);
 
-// JSON-Body Parser für eingehende Daten
 app.use(express.json({ limit: '50mb' }));
 
 // ==============================================================================
-// 1. CORS-MIDDLEWARE (FÜR LOKALE ENTWICKLUNG & VOLLEN NETZWERKZUGRIFF)
+// 1. CORS-MIDDLEWARE
 // ==============================================================================
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
   res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
-  
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
-  }
+  if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
 });
 
-// Socket.io Echtzeit-Sync
 const io = new Server(httpServer, {
-  cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
+  cors: { origin: "*", methods: ["GET", "POST"] }
 });
 
 // Pfade & Repository-Konfiguration
@@ -51,16 +43,17 @@ const BACKUP_DIR = path.join(__dirname, 'backups');
 const DIST_DIR = path.join(__dirname, 'dist');
 const GIT_REPO_URL = "https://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@github.com/Davidrodri86/Ablauf-Assistent.git";
 
-// Öffentlicher Schlüssel (SPKI / Ed25519)
+// Auf true setzen, damit Kunden-PCs neue GitHub-Versionen vollautomatisch installieren
+const AUTO_INSTALL_UPDATES = true;
+
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA5h6WYXGhzm9TzwQf7nJwGkPzQR4qUuTBdgmJucUpZlE=
 -----END PUBLIC KEY-----`;
 
-// Unser "Master-Gedächtnis" auf dem Server
 let masterState = {};
 
 // ==============================================================================
-// 2. STATISCHE DATEIEN & ANTI-CACHE HEADER (VERHINDERT WEISSEN BILDSCHIRM)
+// 2. STATISCHE DATEIEN & ANTI-CACHE HEADER
 // ==============================================================================
 app.use((req, res, next) => {
   if (req.path === '/' || req.path === '/index.html') {
@@ -78,7 +71,7 @@ if (fs.existsSync(DIST_DIR)) {
 }
 
 // ==============================================================================
-// 3. ATOMARE SPEICHERUNG (SCHUTZ VOR DATEIKORRUPTION BEI STROMAUSFALL)
+// 3. ATOMARE SPEICHERUNG
 // ==============================================================================
 function saveDatabaseAtomically(data) {
   const tmpFile = `${DB_FILE}.tmp`;
@@ -98,23 +91,17 @@ function saveDatabaseAtomically(data) {
 // ==============================================================================
 function getTimestampString() {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 function createDailyBackup() {
   try {
-    if (!fs.existsSync(BACKUP_DIR)) {
-      fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    }
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
     if (fs.existsSync(DB_FILE)) {
       const todayStr = getTimestampString();
       const backupPath = path.join(BACKUP_DIR, `praxis_db_${todayStr}.json`);
       if (!fs.existsSync(backupPath)) {
         fs.copyFileSync(DB_FILE, backupPath);
-        console.log(`🛡️ Automatisches Tages-Backup erstellt: praxis_db_${todayStr}.json`);
         cleanOldBackups(14);
       }
     }
@@ -128,53 +115,35 @@ function cleanOldBackups(maxDays = 14) {
     const files = fs.readdirSync(BACKUP_DIR);
     const now = Date.now();
     const maxAgeMs = maxDays * 24 * 60 * 60 * 1000;
-
     files.forEach(file => {
       if (file.startsWith('praxis_db_') && file.endsWith('.json')) {
         const filePath = path.join(BACKUP_DIR, file);
-        const stats = fs.statSync(filePath);
-        if (now - stats.mtimeMs > maxAgeMs) {
+        if (now - fs.statSync(filePath).mtimeMs > maxAgeMs) {
           fs.unlinkSync(filePath);
-          console.log(`🧹 Altes Backup archiviert/gelöscht: ${file}`);
         }
       }
     });
-  } catch (err) {
-    console.error("Fehler beim Bereinigen alter Backups:", err);
-  }
+  } catch (err) {}
 }
 
 // ==============================================================================
 // 5. KRYPTOGRAFISCHE LIZENZ-ENGINE (ED25519)
 // ==============================================================================
 function getTodayDateString() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return getTimestampString();
 }
 
 function verifyLicenseString(key) {
   try {
-    if (!key || typeof key !== 'string') {
-      return { valid: false, reason: "Kein Schlüssel übergeben." };
-    }
-
+    if (!key || typeof key !== 'string') return { valid: false, reason: "Kein Schlüssel übergeben." };
     const trimmed = key.trim();
-    if (!trimmed.startsWith('AA-')) {
-      return { valid: false, reason: "Ungültiges Format (muss mit 'AA-' beginnen)." };
-    }
+    if (!trimmed.startsWith('AA-')) return { valid: false, reason: "Ungültiges Format (muss mit 'AA-' beginnen)." };
 
     const sigLen = 86;
-    if (trimmed.length <= 3 + sigLen + 1) {
-      return { valid: false, reason: "Ungültiges Format des Lizenzschlüssels." };
-    }
+    if (trimmed.length <= 3 + sigLen + 1) return { valid: false, reason: "Ungültiges Format des Lizenzschlüssels." };
 
     const signatureB64 = trimmed.slice(-sigLen);
-    const separator = trimmed.charAt(trimmed.length - sigLen - 1);
-
-    if (separator !== '-') {
+    if (trimmed.charAt(trimmed.length - sigLen - 1) !== '-') {
       return { valid: false, reason: "Ungültige Struktur des Lizenzschlüssels." };
     }
 
@@ -182,23 +151,15 @@ function verifyLicenseString(key) {
     const payloadJson = Buffer.from(payloadB64, 'base64url').toString('utf8');
     const signatureBuffer = Buffer.from(signatureB64, 'base64url');
 
-    const isSignatureValid = crypto.verify(null, Buffer.from(payloadJson), PUBLIC_KEY_PEM, signatureBuffer);
-    if (!isSignatureValid) {
+    if (!crypto.verify(null, Buffer.from(payloadJson), PUBLIC_KEY_PEM, signatureBuffer)) {
       return { valid: false, reason: "Manipulierter oder ungültiger Lizenzschlüssel!" };
     }
 
     const data = JSON.parse(payloadJson);
     const today = getTodayDateString();
-
     if (data.validUntil && today > data.validUntil) {
-      return {
-        valid: false,
-        isExpired: true,
-        reason: `Dieser Lizenzschlüssel ist am ${data.validUntil} abgelaufen.`,
-        data
-      };
+      return { valid: false, isExpired: true, reason: `Dieser Lizenzschlüssel ist am ${data.validUntil} abgelaufen.`, data };
     }
-
     return { valid: true, data };
   } catch (e) {
     return { valid: false, reason: "Fehler beim Validieren des Schlüssels: " + e.message };
@@ -208,68 +169,26 @@ function verifyLicenseString(key) {
 function checkLicense() {
   try {
     if (!fs.existsSync(LICENSE_FILE)) {
-      return {
-        valid: false,
-        needsActivation: true,
-        reason: "Software noch nicht aktiviert. Bitte Lizenzschlüssel eingeben.",
-        validUntil: "",
-        licensedTo: "",
-        licenseKey: ""
-      };
+      return { valid: false, needsActivation: true, reason: "Software noch nicht aktiviert.", validUntil: "", licensedTo: "", licenseKey: "" };
     }
-
-    const rawLicense = fs.readFileSync(LICENSE_FILE, 'utf8');
-    const fileData = JSON.parse(rawLicense);
-
+    const fileData = JSON.parse(fs.readFileSync(LICENSE_FILE, 'utf8'));
     if (fileData.licenseKey === "AA-PRO-2026-X99" || fileData.licenseKey === "AA-PRO-2026-STANDARD") {
-      const today = getTodayDateString();
-      const isExp = !!(fileData.validUntil && today > fileData.validUntil);
-      return {
-        valid: !isExp,
-        needsActivation: false,
-        validUntil: fileData.validUntil || "2027-12-31",
-        licensedTo: fileData.licensedTo || "Praxis",
-        licenseKey: fileData.licenseKey
-      };
+      const isExp = !!(fileData.validUntil && getTodayDateString() > fileData.validUntil);
+      return { valid: !isExp, needsActivation: false, validUntil: fileData.validUntil || "2027-12-31", licensedTo: fileData.licensedTo || "Praxis", licenseKey: fileData.licenseKey };
     }
-
     const verifyResult = verifyLicenseString(fileData.licenseKey);
     if (!verifyResult.valid) {
-      return {
-        valid: false,
-        needsActivation: false,
-        isExpired: !!verifyResult.isExpired,
-        reason: verifyResult.reason,
-        validUntil: fileData.validUntil || "",
-        licensedTo: fileData.licensedTo || "",
-        licenseKey: fileData.licenseKey || ""
-      };
+      return { valid: false, needsActivation: false, isExpired: !!verifyResult.isExpired, reason: verifyResult.reason, validUntil: fileData.validUntil || "", licensedTo: fileData.licensedTo || "", licenseKey: fileData.licenseKey || "" };
     }
-
-    return {
-      valid: true,
-      needsActivation: false,
-      validUntil: verifyResult.data.validUntil,
-      licensedTo: verifyResult.data.licensedTo,
-      licenseKey: fileData.licenseKey
-    };
+    return { valid: true, needsActivation: false, validUntil: verifyResult.data.validUntil, licensedTo: verifyResult.data.licensedTo, licenseKey: fileData.licenseKey };
   } catch (error) {
-    return {
-      valid: false,
-      needsActivation: true,
-      reason: "Fehler beim Lesen der Systemlizenz.",
-      validUntil: "",
-      licensedTo: "",
-      licenseKey: ""
-    };
+    return { valid: false, needsActivation: true, reason: "Fehler beim Lesen der Systemlizenz.", validUntil: "", licensedTo: "", licenseKey: "" };
   }
 }
 
 function activateNewKey(keyString) {
   const verifyResult = verifyLicenseString(keyString);
-  if (!verifyResult.valid) {
-    return { success: false, message: verifyResult.reason };
-  }
+  if (!verifyResult.valid) return { success: false, message: verifyResult.reason };
 
   const newConfig = {
     licenseKey: keyString.trim(),
@@ -283,7 +202,6 @@ function activateNewKey(keyString) {
     currentLicenseStatus = checkLicense();
     io.emit('license-status', currentLicenseStatus);
     io.emit('state-update', masterState);
-    console.log(`✅ Lizenz aktiviert für: ${newConfig.licensedTo} (bis ${newConfig.validUntil})`);
     return { success: true, license: currentLicenseStatus };
   } catch (err) {
     return { success: false, message: "Fehler beim Speichern der Lizenzdatei: " + err.message };
@@ -291,7 +209,7 @@ function activateNewKey(keyString) {
 }
 
 // ==============================================================================
-// 6. SELBSTHEILENDER GITHUB UPDATE-SERVICE
+// 6. VOLLAUTOMATISCHER & SELBSTHEILENDER GITHUB UPDATE-SERVICE
 // ==============================================================================
 let isUpdateAvailable = false;
 let isUpdateInProgress = false;
@@ -305,14 +223,12 @@ function ensureGitRepository(callback) {
     : `git remote set-url origin "${GIT_REPO_URL}" || git remote add origin "${GIT_REPO_URL}"`;
 
   exec(setupCmd, { cwd: __dirname }, (setupErr) => {
-    if (setupErr) {
-      return callback(setupErr, needsInit);
-    }
+    if (setupErr) return callback(setupErr, needsInit);
     callback(null, needsInit);
   });
 }
 
-function checkForGitUpdates(callback) {
+function checkForGitUpdates(callback, isManualCheck = false) {
   if (isUpdateInProgress) {
     if (typeof callback === 'function') callback({ updateAvailable: false, inProgress: true });
     return;
@@ -321,7 +237,7 @@ function checkForGitUpdates(callback) {
   ensureGitRepository((setupErr, wasFreshlyInitialized) => {
     if (setupErr) {
       if (typeof callback === 'function') {
-        callback({ updateAvailable: false, error: "Git nicht gefunden oder nicht initialisierbar: " + setupErr.message });
+        callback({ updateAvailable: false, error: "Git-Initialisierung fehlgeschlagen: " + setupErr.message });
       }
       return;
     }
@@ -342,30 +258,24 @@ function checkForGitUpdates(callback) {
         const remoteHash = remoteOut.trim();
 
         exec('git rev-parse HEAD', { cwd: __dirname }, (localErr, localOut) => {
-          if (localErr || wasFreshlyInitialized) {
-            isUpdateAvailable = true;
-            io.emit('update-status', { updateAvailable: true });
-            if (typeof callback === 'function') {
-              callback({
-                updateAvailable: true,
-                localHash: "ZIP-Basis",
-                remoteHash: remoteHash.slice(0, 7)
-              });
-            }
-            return;
-          }
+          const localHash = localErr ? "" : localOut.trim();
+          const hasNewCommits = localErr || wasFreshlyInitialized || (localHash !== remoteHash);
 
-          const localHash = localOut.trim();
-          const hasNewCommits = (localHash !== remoteHash);
           isUpdateAvailable = hasNewCommits;
           io.emit('update-status', { updateAvailable: isUpdateAvailable });
 
           if (typeof callback === 'function') {
             callback({
               updateAvailable: isUpdateAvailable,
-              localHash: localHash.slice(0, 7),
+              localHash: localHash ? localHash.slice(0, 7) : "ZIP-Basis",
               remoteHash: remoteHash.slice(0, 7)
             });
+          }
+
+          // Vollautomatische Installation im Hintergrund (nur auf Kunden-PCs mit bestehender praxis_db.json)
+          if (hasNewCommits && AUTO_INSTALL_UPDATES && !isManualCheck && fs.existsSync(DB_FILE)) {
+            console.log("🔄 Neues Update auf GitHub gefunden – starte automatische Installation...");
+            setTimeout(() => triggerUpdateExecution(), 2000);
           }
         });
       });
@@ -405,9 +315,7 @@ function triggerServerRestart() {
       cwd: __dirname
     });
     child.unref();
-    setTimeout(() => {
-      process.exit(0);
-    }, 1000);
+    setTimeout(() => process.exit(0), 1000);
   }
 }
 
@@ -415,24 +323,17 @@ function getNetworkIp() {
   try {
     const interfaces = os.networkInterfaces();
     const virtualKeywords = ['vethernet', 'wsl', 'virtual', 'vmware', 'loopback', 'hyper-v', 'docker', 'bluetooth', 'tailscale', 'zerotier', 'tap', 'pseudo'];
-    
     let physicalCandidates = [];
-
     for (const name of Object.keys(interfaces)) {
       const lowerName = name.toLowerCase();
-      const isVirtual = virtualKeywords.some(kw => lowerName.includes(kw));
-      if (isVirtual) continue;
-
+      if (virtualKeywords.some(kw => lowerName.includes(kw))) continue;
       for (const iface of interfaces[name]) {
         if (iface.family === 'IPv4' && !iface.internal) {
-          if (iface.address.startsWith('192.168.') || iface.address.startsWith('10.')) {
-            return iface.address;
-          }
+          if (iface.address.startsWith('192.168.') || iface.address.startsWith('10.')) return iface.address;
           physicalCandidates.push(iface.address);
         }
       }
     }
-
     if (physicalCandidates.length > 0) return physicalCandidates[0];
   } catch (e) {}
   return 'localhost';
@@ -445,15 +346,11 @@ let currentLicenseStatus = checkLicense();
 
 try {
   if (fs.existsSync(DB_FILE)) {
-    const rawData = fs.readFileSync(DB_FILE, 'utf8');
-    masterState = JSON.parse(rawData);
-    console.log("💾 Lokale Praxis-Datenbank erfolgreich geladen.");
+    masterState = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   } else {
-    console.log("⚠️ Keine bestehende praxis_db.json gefunden. Starte mit leerem Zustand.");
     masterState = {};
   }
 } catch (error) {
-  console.error("FEHLER beim Laden von praxis_db.json:", error);
   masterState = {};
 }
 
@@ -482,7 +379,6 @@ io.on('connection', (socket) => {
       socket.emit('license-status', currentLicenseStatus);
       return;
     }
-
     masterState = { ...masterState, ...newState };
     socket.broadcast.emit('state-update', masterState);
     saveDatabaseAtomically(masterState);
@@ -491,7 +387,7 @@ io.on('connection', (socket) => {
   socket.on('check-update-now', (callback) => {
     checkForGitUpdates((result) => {
       if (typeof callback === 'function') callback(result);
-    });
+    }, true);
   });
 
   socket.on('trigger-update', () => {
@@ -508,18 +404,13 @@ io.on('connection', (socket) => {
 // ==============================================================================
 app.get('/api/state', (req, res) => {
   currentLicenseStatus = checkLicense();
-  if (!currentLicenseStatus.valid) {
-    return res.status(403).json({ error: "Lizenz ungültig oder abgelaufen", license: currentLicenseStatus });
-  }
+  if (!currentLicenseStatus.valid) return res.status(403).json({ error: "Lizenz ungültig", license: currentLicenseStatus });
   res.json(masterState);
 });
 
 app.post('/api/state', (req, res) => {
   currentLicenseStatus = checkLicense();
-  if (!currentLicenseStatus.valid) {
-    return res.status(403).json({ error: "Lizenz ungültig oder abgelaufen", license: currentLicenseStatus });
-  }
-
+  if (!currentLicenseStatus.valid) return res.status(403).json({ error: "Lizenz ungültig", license: currentLicenseStatus });
   masterState = { ...masterState, ...req.body };
   io.emit('state-update', masterState);
   saveDatabaseAtomically(masterState);
@@ -527,20 +418,15 @@ app.post('/api/state', (req, res) => {
 });
 
 app.get('/api/license', (req, res) => {
-  currentLicenseStatus = checkLicense();
-  res.json(currentLicenseStatus);
+  res.json(checkLicense());
 });
 
 app.post('/api/activate-license', (req, res) => {
-  const { key } = req.body;
-  const result = activateNewKey(key);
-  res.json(result);
+  res.json(activateNewKey(req.body.key));
 });
 
 app.get('/api/check-update', (req, res) => {
-  checkForGitUpdates((result) => {
-    res.json(result);
-  });
+  checkForGitUpdates((result) => res.json(result), true);
 });
 
 app.post('/api/trigger-update', (req, res) => {
@@ -553,7 +439,6 @@ app.post('/api/restart-server', (req, res) => {
   triggerServerRestart();
 });
 
-// SPA Fallback für Vue Router / HTML5 History Mode
 app.use((req, res) => {
   const indexPath = path.join(DIST_DIR, 'index.html');
   if (fs.existsSync(indexPath)) {
@@ -562,16 +447,7 @@ app.use((req, res) => {
     res.setHeader('Expires', '0');
     return res.sendFile(indexPath);
   }
-  res.status(200).send(`
-    <!DOCTYPE html>
-    <html lang="de">
-    <head><meta charset="UTF-8"><title>Ablauf-Assistent</title></head>
-    <body style="font-family: sans-serif; text-align: center; padding-top: 50px;">
-      <h2>Ablauf-Assistent Server läuft!</h2>
-      <p>Frontend wird vorbereitet oder kompiliert...</p>
-    </body>
-    </html>
-  `);
+  res.status(200).send('<h2>Ablauf-Assistent Server läuft!</h2>');
 });
 
 setInterval(() => {
@@ -579,11 +455,13 @@ setInterval(() => {
   io.emit('license-status', currentLicenseStatus);
 }, 30 * 60 * 1000);
 
+// Alle 15 Minuten vollautomatisch auf GitHub-Updates prüfen & installieren
 setInterval(() => {
-  checkForGitUpdates();
+  checkForGitUpdates(null, false);
 }, 15 * 60 * 1000);
 
-setTimeout(checkForGitUpdates, 5000);
+// 10 Sekunden nach Serverstart einmalig prüfen
+setTimeout(() => checkForGitUpdates(null, false), 10000);
 
 // ==============================================================================
 // 10. SERVER START (PORT 3000)
@@ -598,8 +476,7 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   💻 Server-Lokal (dieser PC): http://localhost:${PORT}
   🌐 Praxisnetzwerk (Clients):  http://${networkIp}:${PORT}
   🔑 Lizenz-Status:             ${currentLicenseStatus.valid ? `Aktiv bis ${currentLicenseStatus.validUntil} (${currentLicenseStatus.licensedTo})` : "KEINE GÜLTIGE LIZENZ VORHANDEN"}
-  💾 Backup-System:             Aktiv (Ordner: /backups, 14 Tage Verlauf)
-  🔒 Sicherheit:                Single-Port & Anti-Cache aktiv
+  🔄 Auto-Update:               Aktiv (alle 15 Min.)
   ==================================================
   `);
 });
