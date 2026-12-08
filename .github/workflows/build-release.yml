@@ -36,6 +36,9 @@ jobs:
           # Alle fuer den Betrieb noetigen Dateien kopieren
           Copy-Item -Path "dist", "server.js", "package.json", "package-lock.json", "start_praxis.bat", "update.bat", "Installieren_oder_Reparieren.bat", "BITTE_LESEN_ANLEITUNG.txt" -Destination $stage -Recurse -Force -ErrorAction SilentlyContinue
 
+          # Versions-Zeitstempel fuer den Update-Abgleich erzeugen
+          @{ buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") } | ConvertTo-Json | Set-Content -Path "$stage\version.json" -Encoding UTF8
+
           # Sicherstellen, dass keine lokalen Datenbanken oder Backups im Setup landen
           Remove-Item -Path "$stage\praxis_db.json", "$stage\.system_config.json", "$stage\backups" -Recurse -Force -ErrorAction SilentlyContinue
 

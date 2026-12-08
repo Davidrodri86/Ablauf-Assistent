@@ -94,3 +94,5 @@ praxis_db.json
 .system_config.json
 backups/
 *.bak
+
+version.json

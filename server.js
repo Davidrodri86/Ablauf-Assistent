@@ -1,15 +1,16 @@
 // ==============================================================================
 // DATEI: server.js
-// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT UPDATE-ERKENNUNG & DOWNLOAD-LINK)
+// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT GITHUB RELEASE UPDATE-SERVICE)
 // ==============================================================================
 
 import express from 'express';
 import { createServer } from 'http';
+import https from 'https';
 import { Server } from 'socket.io';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { spawn, exec } from 'child_process';
+import { spawn } from 'child_process';
 import crypto from 'crypto';
 import os from 'os';
 
@@ -36,16 +37,15 @@ const io = new Server(httpServer, {
   cors: { origin: "*", methods: ["GET", "POST"] }
 });
 
-// Pfade & Repository-Konfiguration
+// Pfade & Release-Konfiguration
 const DB_FILE = path.join(__dirname, 'praxis_db.json');
 const LICENSE_FILE = path.join(__dirname, '.system_config.json');
 const BACKUP_DIR = path.join(__dirname, 'backups');
 const DIST_DIR = path.join(__dirname, 'dist');
-const GIT_REPO_URL = "https://github.com/Davidrodri86/Ablauf-Assistent.git";
-const SETUP_DOWNLOAD_URL = "https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat";
+const VERSION_FILE = path.join(__dirname, 'version.json');
 
-// Auf false lassen, damit der Kunde das Update sauber ueber den Download-Link bezieht
-const AUTO_INSTALL_UPDATES = false;
+const GITHUB_RELEASE_API = "https://api.github.com/repos/Davidrodri86/Ablauf-Assistent/releases/tags/latest";
+const SETUP_DOWNLOAD_URL = "https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat";
 
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA5h6WYXGhzm9TzwQf7nJwGkPzQR4qUuTBdgmJucUpZlE=
@@ -210,79 +210,85 @@ function activateNewKey(keyString) {
 }
 
 // ==============================================================================
-// 6. SELBSTHEILENDER GITHUB UPDATE-SERVICE
+// 6. GITHUB RELEASE UPDATE-SERVICE (OHNE GIT-ABHÄNGIGKEIT)
 // ==============================================================================
 let isUpdateAvailable = false;
 let isUpdateInProgress = false;
 
-function ensureGitRepository(callback) {
-  const gitDir = path.join(__dirname, '.git');
-  const needsInit = !fs.existsSync(gitDir);
-
-  const setupCmd = needsInit
-    ? `git init && git branch -M main && git remote add origin "${GIT_REPO_URL}"`
-    : `git remote set-url origin "${GIT_REPO_URL}" || git remote add origin "${GIT_REPO_URL}"`;
-
-  exec(setupCmd, { cwd: __dirname }, (setupErr) => {
-    if (setupErr) return callback(setupErr, needsInit);
-    callback(null, needsInit);
-  });
+function getLocalBuildTime() {
+  try {
+    if (fs.existsSync(VERSION_FILE)) {
+      const data = JSON.parse(fs.readFileSync(VERSION_FILE, 'utf8'));
+      return data.buildTime || null;
+    }
+  } catch (e) {}
+  return null;
 }
 
-function checkForGitUpdates(callback, isManualCheck = false) {
+function checkForGitUpdates(callback) {
   if (isUpdateInProgress) {
-    if (typeof callback === 'function') callback({ updateAvailable: false, inProgress: true, downloadUrl: SETUP_DOWNLOAD_URL });
+    if (typeof callback === 'function') {
+      callback({ updateAvailable: false, inProgress: true, downloadUrl: SETUP_DOWNLOAD_URL });
+    }
     return;
   }
 
-  ensureGitRepository((setupErr, wasFreshlyInitialized) => {
-    if (setupErr) {
-      if (typeof callback === 'function') {
-        callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: "Git-Initialisierung fehlgeschlagen: " + setupErr.message });
-      }
-      return;
+  const options = {
+    headers: {
+      'User-Agent': 'Ablauf-Assistent-Server',
+      'Accept': 'application/vnd.github+json'
     }
+  };
 
-    exec('git fetch origin main', { cwd: __dirname }, (fetchErr) => {
-      if (fetchErr) {
-        if (typeof callback === 'function') {
-          callback({ updateAvailable: isUpdateAvailable, downloadUrl: SETUP_DOWNLOAD_URL, error: "GitHub-Abruf fehlgeschlagen: " + fetchErr.message });
-        }
-        return;
-      }
-
-      exec('git rev-parse origin/main', { cwd: __dirname }, (remoteErr, remoteOut) => {
-        if (remoteErr) {
-          if (typeof callback === 'function') callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: remoteErr.message });
+  https.get(GITHUB_RELEASE_API, options, (res) => {
+    let rawData = '';
+    res.on('data', chunk => { rawData += chunk; });
+    res.on('end', () => {
+      try {
+        if (res.statusCode !== 200) {
+          if (typeof callback === 'function') {
+            callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: `GitHub-Status: ${res.statusCode}` });
+          }
           return;
         }
-        const remoteHash = remoteOut.trim();
 
-        exec('git rev-parse HEAD', { cwd: __dirname }, (localErr, localOut) => {
-          const localHash = localErr ? "" : localOut.trim();
-          const hasNewCommits = localErr || wasFreshlyInitialized || (localHash !== remoteHash);
+        const release = JSON.parse(rawData);
+        const zipAsset = (release.assets || []).find(a => a.name === 'Ablauf-Assistent-Setup.zip');
+        const remoteTimeStr = zipAsset?.updated_at || release.published_at;
+        const localTimeStr = getLocalBuildTime();
 
-          isUpdateAvailable = hasNewCommits;
-          io.emit('update-status', {
-            updateAvailable: isUpdateAvailable,
-            downloadUrl: SETUP_DOWNLOAD_URL
-          });
+        if (!localTimeStr || !remoteTimeStr) {
+          isUpdateAvailable = false;
+        } else {
+          // 2 Minuten Toleranz einrechnen, da GitHub Actions das ZIP kurz nach buildTime hochlaedt
+          const remoteMs = new Date(remoteTimeStr).getTime();
+          const localMs = new Date(localTimeStr).getTime();
+          isUpdateAvailable = (remoteMs - localMs) > 2 * 60 * 1000;
+        }
 
-          if (typeof callback === 'function') {
-            callback({
-              updateAvailable: isUpdateAvailable,
-              downloadUrl: SETUP_DOWNLOAD_URL,
-              localHash: localHash ? localHash.slice(0, 7) : "ZIP-Basis",
-              remoteHash: remoteHash.slice(0, 7)
-            });
-          }
-
-          if (hasNewCommits && AUTO_INSTALL_UPDATES && !isManualCheck && fs.existsSync(DB_FILE)) {
-            setTimeout(() => triggerUpdateExecution(), 2000);
-          }
+        io.emit('update-status', {
+          updateAvailable: isUpdateAvailable,
+          downloadUrl: SETUP_DOWNLOAD_URL
         });
-      });
+
+        if (typeof callback === 'function') {
+          callback({
+            updateAvailable: isUpdateAvailable,
+            downloadUrl: SETUP_DOWNLOAD_URL,
+            localHash: localTimeStr ? localTimeStr.replace('T', ' ').slice(0, 16) : "Entwickler-Stand",
+            remoteHash: remoteTimeStr ? remoteTimeStr.replace('T', ' ').slice(0, 16) : "Aktuell"
+          });
+        }
+      } catch (parseErr) {
+        if (typeof callback === 'function') {
+          callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: parseErr.message });
+        }
+      }
     });
+  }).on('error', (err) => {
+    if (typeof callback === 'function') {
+      callback({ updateAvailable: isUpdateAvailable, downloadUrl: SETUP_DOWNLOAD_URL, error: "Keine Verbindung zu GitHub: " + err.message });
+    }
   });
 }
 
@@ -393,7 +399,7 @@ io.on('connection', (socket) => {
   socket.on('check-update-now', (callback) => {
     checkForGitUpdates((result) => {
       if (typeof callback === 'function') callback(result);
-    }, true);
+    });
   });
 
   socket.on('trigger-update', () => {
@@ -432,7 +438,7 @@ app.post('/api/activate-license', (req, res) => {
 });
 
 app.get('/api/check-update', (req, res) => {
-  checkForGitUpdates((result) => res.json(result), true);
+  checkForGitUpdates((result) => res.json(result));
 });
 
 app.post('/api/trigger-update', (req, res) => {
@@ -461,13 +467,13 @@ setInterval(() => {
   io.emit('license-status', currentLicenseStatus);
 }, 30 * 60 * 1000);
 
-// Alle 15 Minuten im Hintergrund auf neue Updates pruefen
+// Alle 15 Minuten im Hintergrund auf neue Releases pruefen
 setInterval(() => {
-  checkForGitUpdates(null, false);
+  checkForGitUpdates(null);
 }, 15 * 60 * 1000);
 
 // 10 Sekunden nach Serverstart einmalig pruefen
-setTimeout(() => checkForGitUpdates(null, false), 10000);
+setTimeout(() => checkForGitUpdates(null), 10000);
 
 // ==============================================================================
 // 10. SERVER START (PORT 3000)
