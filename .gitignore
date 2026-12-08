@@ -90,3 +90,7 @@ gesamt_code.txt
 gesamter_code.txt
 bundleForAI.js
 *.txt
+praxis_db.json
+.system_config.json
+backups/
+*.bak
