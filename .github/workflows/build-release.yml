@@ -1,0 +1,52 @@
+name: Build & Publish Kunden-Setup
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Pakete installieren & Frontend bauen
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Kunden-ZIP zusammenstellen
+        shell: pwsh
+        run: |
+          $stage = "release_stage"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+          # Nur die fuer den Betrieb noetigen Dateien kopieren
+          Copy-Item -Path "dist", "server.js", "package.json", "package-lock.json", "start_praxis.bat", "update.bat", "Installieren_oder_Reparieren.bat" -Destination $stage -Recurse -Force -ErrorAction SilentlyContinue
+
+          # Sicherstellen, dass keine lokalen Datenbanken oder Backups im Setup landen
+          Remove-Item -Path "$stage\praxis_db.json", "$stage\.system_config.json", "$stage\backups" -Recurse -Force -ErrorAction SilentlyContinue
+
+          Compress-Archive -Path "$stage\*" -DestinationPath "Ablauf-Assistent-Setup.zip" -Force
+
+      - name: Release "latest" aktualisieren
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Ablauf-Assistent (Aktuelle Version)
+          body: Automatisch erstelltes Installations- und Update-Paket.
+          prerelease: false
+          make_latest: true
+          files: Ablauf-Assistent-Setup.zip
