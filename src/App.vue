@@ -47,10 +47,7 @@ const inputKey = ref('');
 const activationError = ref('');
 const isActivating = ref(false);
 
-const DEFAULT_DOWNLOAD_URL = 'https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat';
 const updateAvailable = ref(false);
-const updateDownloadUrl = ref(DEFAULT_DOWNLOAD_URL);
-const showUpdateModal = ref(false);
 const isUpdating = ref(false);
 const updateBannerDismissed = ref(false);
 
@@ -95,30 +92,6 @@ const submitActivation = () => {
   }
 };
 
-const startUpdate = () => {
-  showUpdateModal.value = false;
-  isUpdating.value = true;
-
-  if (socket && socket.connected) {
-    socket.emit('trigger-update');
-  } else {
-    fetch(`http://${window.location.hostname}:3000/api/trigger-update`, { method: 'POST' }).catch(() => {});
-  }
-
-  setTimeout(() => {
-    const reloadInterval = setInterval(() => {
-      fetch(`http://${window.location.hostname}:3000/api/license`, { cache: 'no-store' })
-        .then(res => {
-          if (res.ok) {
-            clearInterval(reloadInterval);
-            window.location.reload();
-          }
-        })
-        .catch(() => {});
-    }, 2000);
-  }, 7000);
-};
-
 onMounted(() => {
   try {
     socket = io(`http://${window.location.hostname}:3000`);
@@ -139,9 +112,6 @@ onMounted(() => {
     socket.on('update-status', (data) => {
       if (data && typeof data.updateAvailable === 'boolean') {
         updateAvailable.value = data.updateAvailable;
-      }
-      if (data && data.downloadUrl) {
-        updateDownloadUrl.value = data.downloadUrl;
       }
     });
 
@@ -238,75 +208,16 @@ onBeforeUnmount(() => {
     <SetupWizard v-if="state.isSetupComplete === false" />
 
     <div v-else>
-      <!-- UPDATE-BENACHRICHTIGUNGSLEISTE MIT DIREKTEM DOWNLOAD-LINK -->
+      <!-- UPDATE-HINWEISBANNER (AUF ALLEN CLIENTS OHNE DOWNLOAD-LINK) -->
       <div v-if="updateAvailable && !updateBannerDismissed" class="bg-gradient-to-r from-sky-600 via-teal-600 to-emerald-600 text-white px-4 py-2.5 shadow-md flex items-center justify-between gap-4 flex-wrap print:hidden relative z-40">
         <div class="flex items-center gap-3">
           <span class="text-xl">🚀</span>
           <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
             <span class="text-xs sm:text-sm font-black">Ein neues Update ist verfügbar!</span>
-            <span class="text-[11px] text-white/90">Update-Datei herunterladen und im Praxis-Ordner doppelklicken.</span>
+            <span class="text-xs text-white/95">Bitte direkt am Haupt-PC (Server) unter <strong>Verwaltung → Praxisführung → Einstellungen</strong> aktualisieren.</span>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <a
-            :href="updateDownloadUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            download="Ablauf-Assistent-Setup.bat"
-            class="bg-white text-slate-900 hover:bg-slate-100 px-4 py-1.5 rounded-xl text-xs font-black shadow-md transition inline-flex items-center gap-1.5"
-          >
-            ⬇️ Update herunterladen (.bat)
-          </a>
-          <button @click="showUpdateModal = true" class="bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition">
-            Details
-          </button>
-          <button @click="updateBannerDismissed = true" class="text-white/80 hover:text-white px-2 py-1 text-xs font-bold">✕</button>
-        </div>
-      </div>
-
-      <!-- UPDATE-MODAL MIT DOWNLOAD-LINK & ANLEITUNG -->
-      <div v-if="showUpdateModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-fade-in print:hidden">
-        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 sm:p-8 space-y-5">
-          <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center text-2xl shadow-inner shrink-0">🚀</div>
-            <div>
-              <h3 class="text-lg font-black text-slate-800">Neues Update verfügbar</h3>
-              <p class="text-xs text-slate-500">Ihre Praxisdaten und Lizenz bleiben beim Update vollständig erhalten.</p>
-            </div>
-          </div>
-
-          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
-            <p class="font-bold text-slate-800">So installieren Sie das Update:</p>
-            <ol class="list-decimal list-inside space-y-1">
-              <li>Klicken Sie unten auf <strong>Update-Datei herunterladen</strong>.</li>
-              <li>Verschieben Sie die Datei <strong>Ablauf-Assistent-Setup.bat</strong> in Ihren Praxis-Ordner und starten Sie sie einmal per Doppelklick.</li>
-            </ol>
-            <div class="pt-1">
-              <a
-                :href="updateDownloadUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                download="Ablauf-Assistent-Setup.bat"
-                class="text-[11px] font-mono text-sky-700 underline break-all hover:text-sky-900"
-              >
-                {{ updateDownloadUrl }}
-              </a>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap justify-end gap-2 pt-2">
-            <button @click="showUpdateModal = false" class="px-4 py-2.5 text-xs font-bold text-slate-600 border rounded-xl hover:bg-slate-50">Schließen</button>
-            <a
-              :href="updateDownloadUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              download="Ablauf-Assistent-Setup.bat"
-              class="px-5 py-2.5 text-xs font-black text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-md inline-flex items-center gap-1.5"
-            >
-              ⬇️ Update-Datei herunterladen (.bat)
-            </a>
-          </div>
-        </div>
+        <button @click="updateBannerDismissed = true" class="text-white/80 hover:text-white px-2 py-1 text-xs font-bold shrink-0">✕</button>
       </div>
 
       <LoginScreen v-if="!isLoggedIn" />

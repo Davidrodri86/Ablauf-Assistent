@@ -46,6 +46,7 @@ const triggerFileInput = () => {
 // UPDATE- & RESTART-STEUERUNG
 // =========================================================
 const DEFAULT_DOWNLOAD_URL = 'https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat';
+const isServerPc = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const isCheckingUpdate = ref(false);
 const updateCheckResult = ref(null);
 const isRestarting = ref(false);
@@ -172,13 +173,18 @@ const restartServer = async () => {
           <div v-if="updateCheckResult.error" class="text-rose-600 flex items-center gap-2">
             <span>⚠️</span> {{ updateCheckResult.error }}
           </div>
+
+          <!-- UPDATE VERFÜGBAR -->
           <div v-else-if="updateCheckResult.updateAvailable" class="space-y-3 text-emerald-800">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-center gap-2">
                 <span class="text-lg">🎉</span>
                 <span>Ein neues Update ist verfügbar! (Lokal: {{ updateCheckResult.localHash }} ➔ GitHub: {{ updateCheckResult.remoteHash }})</span>
               </div>
+
+              <!-- Download-Button NUR auf dem Server-PC anzeigen -->
               <a
+                v-if="isServerPc"
                 :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -188,7 +194,9 @@ const restartServer = async () => {
                 ⬇️ Update herunterladen (.bat)
               </a>
             </div>
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 font-normal text-slate-700 space-y-1">
+
+            <!-- Kurzanleitung nur auf dem Server-PC -->
+            <div v-if="isServerPc" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 font-normal text-slate-700 space-y-1">
               <p><strong>Kurzanleitung:</strong> Laden Sie <strong>Ablauf-Assistent-Setup.bat</strong> herunter, verschieben Sie die Datei in Ihren Praxis-Ordner und starten Sie sie einmal per Doppelklick. Ihre Praxisdaten und Lizenz bleiben erhalten.</p>
               <a
                 :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
@@ -200,7 +208,13 @@ const restartServer = async () => {
                 {{ updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL }}
               </a>
             </div>
+
+            <!-- Schutz-Hinweis auf Client-PCs -->
+            <div v-else class="p-3 rounded-xl bg-amber-50 border border-amber-200 font-normal text-amber-900">
+              <strong>Hinweis (Client-Arbeitsplatz):</strong> Sie greifen aktuell von einem Neben-PC auf die Praxis-App zu. Bitte öffnen Sie den Ablauf-Assistenten direkt am <strong>Haupt-PC (Server)</strong> unter <em>Einstellungen</em>, um das Update dort herunterzuladen und zu installieren.
+            </div>
           </div>
+
           <div v-else class="text-slate-600 flex items-center gap-2">
             <span class="text-emerald-500 text-base">✓</span>
             <span>Die Software ist auf dem neuesten Stand! (Version: {{ updateCheckResult.localHash || 'Aktuell' }})</span>
