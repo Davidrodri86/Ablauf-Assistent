@@ -1,6 +1,6 @@
 // ==============================================================================
 // DATEI: server.js
-// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT VOLLAUTOMATISCHEM GITHUB-UPDATER)
+// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT UPDATE-ERKENNUNG & DOWNLOAD-LINK)
 // ==============================================================================
 
 import express from 'express';
@@ -41,10 +41,11 @@ const DB_FILE = path.join(__dirname, 'praxis_db.json');
 const LICENSE_FILE = path.join(__dirname, '.system_config.json');
 const BACKUP_DIR = path.join(__dirname, 'backups');
 const DIST_DIR = path.join(__dirname, 'dist');
-const GIT_REPO_URL = "https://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@github.com/Davidrodri86/Ablauf-Assistent.git";
+const GIT_REPO_URL = "https://github.com/Davidrodri86/Ablauf-Assistent.git";
+const SETUP_DOWNLOAD_URL = "https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat";
 
-// Auf true setzen, damit Kunden-PCs neue GitHub-Versionen vollautomatisch installieren
-const AUTO_INSTALL_UPDATES = true;
+// Auf false lassen, damit der Kunde das Update sauber ueber den Download-Link bezieht
+const AUTO_INSTALL_UPDATES = false;
 
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA5h6WYXGhzm9TzwQf7nJwGkPzQR4qUuTBdgmJucUpZlE=
@@ -209,7 +210,7 @@ function activateNewKey(keyString) {
 }
 
 // ==============================================================================
-// 6. VOLLAUTOMATISCHER & SELBSTHEILENDER GITHUB UPDATE-SERVICE
+// 6. SELBSTHEILENDER GITHUB UPDATE-SERVICE
 // ==============================================================================
 let isUpdateAvailable = false;
 let isUpdateInProgress = false;
@@ -230,14 +231,14 @@ function ensureGitRepository(callback) {
 
 function checkForGitUpdates(callback, isManualCheck = false) {
   if (isUpdateInProgress) {
-    if (typeof callback === 'function') callback({ updateAvailable: false, inProgress: true });
+    if (typeof callback === 'function') callback({ updateAvailable: false, inProgress: true, downloadUrl: SETUP_DOWNLOAD_URL });
     return;
   }
 
   ensureGitRepository((setupErr, wasFreshlyInitialized) => {
     if (setupErr) {
       if (typeof callback === 'function') {
-        callback({ updateAvailable: false, error: "Git-Initialisierung fehlgeschlagen: " + setupErr.message });
+        callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: "Git-Initialisierung fehlgeschlagen: " + setupErr.message });
       }
       return;
     }
@@ -245,14 +246,14 @@ function checkForGitUpdates(callback, isManualCheck = false) {
     exec('git fetch origin main', { cwd: __dirname }, (fetchErr) => {
       if (fetchErr) {
         if (typeof callback === 'function') {
-          callback({ updateAvailable: isUpdateAvailable, error: "GitHub-Abruf fehlgeschlagen: " + fetchErr.message });
+          callback({ updateAvailable: isUpdateAvailable, downloadUrl: SETUP_DOWNLOAD_URL, error: "GitHub-Abruf fehlgeschlagen: " + fetchErr.message });
         }
         return;
       }
 
       exec('git rev-parse origin/main', { cwd: __dirname }, (remoteErr, remoteOut) => {
         if (remoteErr) {
-          if (typeof callback === 'function') callback({ updateAvailable: false, error: remoteErr.message });
+          if (typeof callback === 'function') callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: remoteErr.message });
           return;
         }
         const remoteHash = remoteOut.trim();
@@ -262,19 +263,21 @@ function checkForGitUpdates(callback, isManualCheck = false) {
           const hasNewCommits = localErr || wasFreshlyInitialized || (localHash !== remoteHash);
 
           isUpdateAvailable = hasNewCommits;
-          io.emit('update-status', { updateAvailable: isUpdateAvailable });
+          io.emit('update-status', {
+            updateAvailable: isUpdateAvailable,
+            downloadUrl: SETUP_DOWNLOAD_URL
+          });
 
           if (typeof callback === 'function') {
             callback({
               updateAvailable: isUpdateAvailable,
+              downloadUrl: SETUP_DOWNLOAD_URL,
               localHash: localHash ? localHash.slice(0, 7) : "ZIP-Basis",
               remoteHash: remoteHash.slice(0, 7)
             });
           }
 
-          // Vollautomatische Installation im Hintergrund (nur auf Kunden-PCs mit bestehender praxis_db.json)
           if (hasNewCommits && AUTO_INSTALL_UPDATES && !isManualCheck && fs.existsSync(DB_FILE)) {
-            console.log("🔄 Neues Update auf GitHub gefunden – starte automatische Installation...");
             setTimeout(() => triggerUpdateExecution(), 2000);
           }
         });
@@ -362,7 +365,10 @@ createDailyBackup();
 io.on('connection', (socket) => {
   currentLicenseStatus = checkLicense();
   socket.emit('license-status', currentLicenseStatus);
-  socket.emit('update-status', { updateAvailable: isUpdateAvailable });
+  socket.emit('update-status', {
+    updateAvailable: isUpdateAvailable,
+    downloadUrl: SETUP_DOWNLOAD_URL
+  });
 
   if (currentLicenseStatus.valid) {
     socket.emit('state-update', masterState);
@@ -455,12 +461,12 @@ setInterval(() => {
   io.emit('license-status', currentLicenseStatus);
 }, 30 * 60 * 1000);
 
-// Alle 15 Minuten vollautomatisch auf GitHub-Updates prüfen & installieren
+// Alle 15 Minuten im Hintergrund auf neue Updates pruefen
 setInterval(() => {
   checkForGitUpdates(null, false);
 }, 15 * 60 * 1000);
 
-// 10 Sekunden nach Serverstart einmalig prüfen
+// 10 Sekunden nach Serverstart einmalig pruefen
 setTimeout(() => checkForGitUpdates(null, false), 10000);
 
 // ==============================================================================
@@ -476,7 +482,6 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   💻 Server-Lokal (dieser PC): http://localhost:${PORT}
   🌐 Praxisnetzwerk (Clients):  http://${networkIp}:${PORT}
   🔑 Lizenz-Status:             ${currentLicenseStatus.valid ? `Aktiv bis ${currentLicenseStatus.validUntil} (${currentLicenseStatus.licensedTo})` : "KEINE GÜLTIGE LIZENZ VORHANDEN"}
-  🔄 Auto-Update:               Aktiv (alle 15 Min.)
   ==================================================
   `);
 });
