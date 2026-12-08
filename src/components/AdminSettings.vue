@@ -45,6 +45,7 @@ const triggerFileInput = () => {
 // =========================================================
 // UPDATE- & RESTART-STEUERUNG
 // =========================================================
+const DEFAULT_DOWNLOAD_URL = 'https://github.com/Davidrodri86/Ablauf-Assistent/releases/download/latest/Ablauf-Assistent-Setup.bat';
 const isCheckingUpdate = ref(false);
 const updateCheckResult = ref(null);
 const isRestarting = ref(false);
@@ -78,19 +79,6 @@ const checkUpdateManually = async () => {
   } catch (err) {
     updateCheckResult.value = { error: "Verbindungsaufbau fehlgeschlagen." };
     isCheckingUpdate.value = false;
-  }
-};
-
-const triggerServerUpdate = async () => {
-  try {
-    const socket = io(`http://${window.location.hostname}:3000`);
-    socket.emit('trigger-update');
-  } catch (err) {
-    try {
-      await fetch(`http://${window.location.hostname}:3000/api/trigger-update`, { method: 'POST' });
-    } catch (e) {
-      alert("Konnte Update-Prozess nicht auslösen.");
-    }
   }
 };
 
@@ -184,17 +172,34 @@ const restartServer = async () => {
           <div v-if="updateCheckResult.error" class="text-rose-600 flex items-center gap-2">
             <span>⚠️</span> {{ updateCheckResult.error }}
           </div>
-          <div v-else-if="updateCheckResult.updateAvailable" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-700">
-            <div class="flex items-center gap-2">
-              <span class="text-lg">🎉</span>
-              <span>Eine neue Version steht bereit! (Lokal: {{ updateCheckResult.localHash }} ➔ GitHub: {{ updateCheckResult.remoteHash }})</span>
+          <div v-else-if="updateCheckResult.updateAvailable" class="space-y-3 text-emerald-800">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">🎉</span>
+                <span>Ein neues Update ist verfügbar! (Lokal: {{ updateCheckResult.localHash }} ➔ GitHub: {{ updateCheckResult.remoteHash }})</span>
+              </div>
+              <a
+                :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
+                target="_blank"
+                rel="noopener noreferrer"
+                download="Ablauf-Assistent-Setup.bat"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition inline-flex items-center justify-center gap-1.5 shrink-0"
+              >
+                ⬇️ Update herunterladen (.bat)
+              </a>
             </div>
-            <button
-              @click="triggerServerUpdate"
-              class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-black shadow-sm transition cursor-pointer"
-            >
-              Update jetzt installieren ➔
-            </button>
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 font-normal text-slate-700 space-y-1">
+              <p><strong>Kurzanleitung:</strong> Laden Sie <strong>Ablauf-Assistent-Setup.bat</strong> herunter, verschieben Sie die Datei in Ihren Praxis-Ordner und starten Sie sie einmal per Doppelklick. Ihre Praxisdaten und Lizenz bleiben erhalten.</p>
+              <a
+                :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
+                target="_blank"
+                rel="noopener noreferrer"
+                download="Ablauf-Assistent-Setup.bat"
+                class="block font-mono text-[11px] text-sky-700 underline break-all hover:text-sky-900"
+              >
+                {{ updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL }}
+              </a>
+            </div>
           </div>
           <div v-else class="text-slate-600 flex items-center gap-2">
             <span class="text-emerald-500 text-base">✓</span>
