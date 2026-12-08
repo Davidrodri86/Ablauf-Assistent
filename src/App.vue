@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
           <span class="text-xl">🚀</span>
           <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
             <span class="text-xs sm:text-sm font-black">Ein neues Update ist verfügbar!</span>
-            <span class="text-xs text-white/95">Bitte direkt am Haupt-PC (Server) unter <strong>Verwaltung → Praxisführung → Einstellungen</strong> aktualisieren.</span>
+            <span class="text-xs text-white/95">Bitte direkt am Haupt-PC (Server) unter <strong>Admin-Zentrale → Praxisführung → Software & Server-Steuerung</strong> aktualisieren.</span>
           </div>
         </div>
         <button @click="updateBannerDismissed = true" class="text-white/80 hover:text-white px-2 py-1 text-xs font-bold shrink-0">✕</button>
