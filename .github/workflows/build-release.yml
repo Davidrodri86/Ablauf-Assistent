@@ -33,8 +33,8 @@ jobs:
           $stage = "release_stage"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
-          # Nur die fuer den Betrieb noetigen Dateien kopieren
-          Copy-Item -Path "dist", "server.js", "package.json", "package-lock.json", "start_praxis.bat", "update.bat", "Installieren_oder_Reparieren.bat" -Destination $stage -Recurse -Force -ErrorAction SilentlyContinue
+          # Alle fuer den Betrieb noetigen Dateien kopieren
+          Copy-Item -Path "dist", "server.js", "package.json", "package-lock.json", "start_praxis.bat", "update.bat", "Installieren_oder_Reparieren.bat", "BITTE_LESEN_ANLEITUNG.txt" -Destination $stage -Recurse -Force -ErrorAction SilentlyContinue
 
           # Sicherstellen, dass keine lokalen Datenbanken oder Backups im Setup landen
           Remove-Item -Path "$stage\praxis_db.json", "$stage\.system_config.json", "$stage\backups" -Recurse -Force -ErrorAction SilentlyContinue
@@ -49,4 +49,6 @@ jobs:
           body: Automatisch erstelltes Installations- und Update-Paket.
           prerelease: false
           make_latest: true
-          files: Ablauf-Assistent-Setup.zip
+          files: |
+            Ablauf-Assistent-Setup.zip
+            Ablauf-Assistent-Setup.bat
