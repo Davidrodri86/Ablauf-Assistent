@@ -42,8 +42,12 @@ praxis_db.json
 praxis_db.json.tmp
 praxis_db.json.bak
 praxis_datenbank.json
+urlaubsplaner_db.json
+urlaubsplaner_db.json.tmp
+urlaubsplaner_db.json.bak
 *.backup.json
 *.json.bak
+*.bak
 
 # Automatisches rollierendes 14-Tage Praxis-Backup
 backups/
@@ -82,6 +86,7 @@ BUILD_RELEASE_PACKAGE.bat
 release_output/
 release-output/
 *.zip
+version.json
 
 # ============================================================
 # LOKALE TEXT-DUMPS & PROMPT-BUNDLES
@@ -90,9 +95,3 @@ gesamt_code.txt
 gesamter_code.txt
 bundleForAI.js
 *.txt
-praxis_db.json
-.system_config.json
-backups/
-*.bak
-
-version.json

@@ -1,6 +1,6 @@
 // ==============================================================================
 // DATEI: server.js
-// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT GITHUB RELEASE UPDATE-SERVICE)
+// ABLAUF-ASSISTENT - PRAXIS-SERVER (MIT URLAUBSPLANER-SYNC & RELEASE-UPDATER)
 // ==============================================================================
 
 import express from 'express';
@@ -23,7 +23,7 @@ const httpServer = createServer(app);
 app.use(express.json({ limit: '50mb' }));
 
 // ==============================================================================
-// 1. CORS-MIDDLEWARE
+// 1. CORS-MIDDLEWARE & SERVER-PC ERKENNUNG
 // ==============================================================================
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
@@ -37,8 +37,15 @@ const io = new Server(httpServer, {
   cors: { origin: "*", methods: ["GET", "POST"] }
 });
 
+function isLocalhostAddress(addr) {
+  if (!addr) return false;
+  const clean = addr.replace(/^::ffff:/, '');
+  return clean === '127.0.0.1' || clean === '::1' || clean === 'localhost';
+}
+
 // Pfade & Release-Konfiguration
 const DB_FILE = path.join(__dirname, 'praxis_db.json');
+const URLAUB_DB_FILE = path.join(__dirname, 'urlaubsplaner_db.json');
 const LICENSE_FILE = path.join(__dirname, '.system_config.json');
 const BACKUP_DIR = path.join(__dirname, 'backups');
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -52,12 +59,13 @@ MCowBQYDK2VwAyEA5h6WYXGhzm9TzwQf7nJwGkPzQR4qUuTBdgmJucUpZlE=
 -----END PUBLIC KEY-----`;
 
 let masterState = {};
+let urlaubsState = null;
 
 // ==============================================================================
 // 2. STATISCHE DATEIEN & ANTI-CACHE HEADER
 // ==============================================================================
 app.use((req, res, next) => {
-  if (req.path === '/' || req.path === '/index.html') {
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/urlaubsplaner.html') {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
@@ -72,19 +80,27 @@ if (fs.existsSync(DIST_DIR)) {
 }
 
 // ==============================================================================
-// 3. ATOMARE SPEICHERUNG
+// 3. ATOMARE SPEICHERUNG (PRAXIS-DB & URLAUBSPLANER-DB)
 // ==============================================================================
-function saveDatabaseAtomically(data) {
-  const tmpFile = `${DB_FILE}.tmp`;
+function saveJsonAtomically(filePath, data) {
+  const tmpFile = `${filePath}.tmp`;
   try {
     fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tmpFile, DB_FILE);
+    fs.renameSync(tmpFile, filePath);
   } catch (err) {
-    console.error("KRITISCHER FEHLER beim Speichern der Datenbank:", err);
+    console.error(`KRITISCHER FEHLER beim Speichern von ${path.basename(filePath)}:`, err);
     if (fs.existsSync(tmpFile)) {
       try { fs.unlinkSync(tmpFile); } catch (e) {}
     }
   }
+}
+
+function saveDatabaseAtomically(data) {
+  saveJsonAtomically(DB_FILE, data);
+}
+
+function saveUrlaubsDatabaseAtomically(data) {
+  saveJsonAtomically(URLAUB_DB_FILE, data);
 }
 
 // ==============================================================================
@@ -98,12 +114,18 @@ function getTimestampString() {
 function createDailyBackup() {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const todayStr = getTimestampString();
     if (fs.existsSync(DB_FILE)) {
-      const todayStr = getTimestampString();
       const backupPath = path.join(BACKUP_DIR, `praxis_db_${todayStr}.json`);
       if (!fs.existsSync(backupPath)) {
         fs.copyFileSync(DB_FILE, backupPath);
         cleanOldBackups(14);
+      }
+    }
+    if (fs.existsSync(URLAUB_DB_FILE)) {
+      const urlaubBackupPath = path.join(BACKUP_DIR, `urlaubsplaner_db_${todayStr}.json`);
+      if (!fs.existsSync(urlaubBackupPath)) {
+        fs.copyFileSync(URLAUB_DB_FILE, urlaubBackupPath);
       }
     }
   } catch (err) {
@@ -117,7 +139,7 @@ function cleanOldBackups(maxDays = 14) {
     const now = Date.now();
     const maxAgeMs = maxDays * 24 * 60 * 60 * 1000;
     files.forEach(file => {
-      if (file.startsWith('praxis_db_') && file.endsWith('.json')) {
+      if ((file.startsWith('praxis_db_') || file.startsWith('urlaubsplaner_db_')) && file.endsWith('.json')) {
         const filePath = path.join(BACKUP_DIR, file);
         if (now - fs.statSync(filePath).mtimeMs > maxAgeMs) {
           fs.unlinkSync(filePath);
@@ -210,7 +232,7 @@ function activateNewKey(keyString) {
 }
 
 // ==============================================================================
-// 6. GITHUB RELEASE UPDATE-SERVICE (OHNE GIT-ABHÄNGIGKEIT)
+// 6. GITHUB RELEASE UPDATE-SERVICE (MIT SERVER-PC SCHUTZ)
 // ==============================================================================
 let isUpdateAvailable = false;
 let isUpdateInProgress = false;
@@ -225,10 +247,25 @@ function getLocalBuildTime() {
   return null;
 }
 
-function checkForGitUpdates(callback) {
+function buildUpdatePayload(isServer) {
+  return {
+    updateAvailable: isUpdateAvailable,
+    isServerPc: !!isServer,
+    downloadUrl: isServer ? SETUP_DOWNLOAD_URL : null
+  };
+}
+
+function emitUpdateStatusToAllSockets() {
+  for (const [, s] of io.sockets.sockets) {
+    const isServer = isLocalhostAddress(s.handshake.address);
+    s.emit('update-status', buildUpdatePayload(isServer));
+  }
+}
+
+function checkForGitUpdates(callback, isServerRequest = false) {
   if (isUpdateInProgress) {
     if (typeof callback === 'function') {
-      callback({ updateAvailable: false, inProgress: true, downloadUrl: SETUP_DOWNLOAD_URL });
+      callback({ ...buildUpdatePayload(isServerRequest), inProgress: true });
     }
     return;
   }
@@ -247,7 +284,7 @@ function checkForGitUpdates(callback) {
       try {
         if (res.statusCode !== 200) {
           if (typeof callback === 'function') {
-            callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: `GitHub-Status: ${res.statusCode}` });
+            callback({ ...buildUpdatePayload(isServerRequest), error: `GitHub-Status: ${res.statusCode}` });
           }
           return;
         }
@@ -260,34 +297,29 @@ function checkForGitUpdates(callback) {
         if (!localTimeStr || !remoteTimeStr) {
           isUpdateAvailable = false;
         } else {
-          // 2 Minuten Toleranz einrechnen, da GitHub Actions das ZIP kurz nach buildTime hochlaedt
           const remoteMs = new Date(remoteTimeStr).getTime();
           const localMs = new Date(localTimeStr).getTime();
           isUpdateAvailable = (remoteMs - localMs) > 2 * 60 * 1000;
         }
 
-        io.emit('update-status', {
-          updateAvailable: isUpdateAvailable,
-          downloadUrl: SETUP_DOWNLOAD_URL
-        });
+        emitUpdateStatusToAllSockets();
 
         if (typeof callback === 'function') {
           callback({
-            updateAvailable: isUpdateAvailable,
-            downloadUrl: SETUP_DOWNLOAD_URL,
+            ...buildUpdatePayload(isServerRequest),
             localHash: localTimeStr ? localTimeStr.replace('T', ' ').slice(0, 16) : "Entwickler-Stand",
             remoteHash: remoteTimeStr ? remoteTimeStr.replace('T', ' ').slice(0, 16) : "Aktuell"
           });
         }
       } catch (parseErr) {
         if (typeof callback === 'function') {
-          callback({ updateAvailable: false, downloadUrl: SETUP_DOWNLOAD_URL, error: parseErr.message });
+          callback({ ...buildUpdatePayload(isServerRequest), error: parseErr.message });
         }
       }
     });
   }).on('error', (err) => {
     if (typeof callback === 'function') {
-      callback({ updateAvailable: isUpdateAvailable, downloadUrl: SETUP_DOWNLOAD_URL, error: "Keine Verbindung zu GitHub: " + err.message });
+      callback({ ...buildUpdatePayload(isServerRequest), error: "Keine Verbindung zu GitHub: " + err.message });
     }
   });
 }
@@ -363,21 +395,30 @@ try {
   masterState = {};
 }
 
+try {
+  if (fs.existsSync(URLAUB_DB_FILE)) {
+    urlaubsState = JSON.parse(fs.readFileSync(URLAUB_DB_FILE, 'utf8'));
+  }
+} catch (error) {
+  urlaubsState = null;
+}
+
 createDailyBackup();
 
 // ==============================================================================
 // 8. WEBSOCKET ECHTZEIT-SYNCHRONISATION
 // ==============================================================================
 io.on('connection', (socket) => {
+  const isServer = isLocalhostAddress(socket.handshake.address);
   currentLicenseStatus = checkLicense();
   socket.emit('license-status', currentLicenseStatus);
-  socket.emit('update-status', {
-    updateAvailable: isUpdateAvailable,
-    downloadUrl: SETUP_DOWNLOAD_URL
-  });
+  socket.emit('update-status', buildUpdatePayload(isServer));
 
   if (currentLicenseStatus.valid) {
     socket.emit('state-update', masterState);
+    if (urlaubsState) {
+      socket.emit('urlaubsplaner-update', urlaubsState);
+    }
   }
 
   socket.on('activate-license', (key, callback) => {
@@ -396,14 +437,28 @@ io.on('connection', (socket) => {
     saveDatabaseAtomically(masterState);
   });
 
+  socket.on('urlaubsplaner-sync', (newUrlaubsData, callback) => {
+    currentLicenseStatus = checkLicense();
+    if (!currentLicenseStatus.valid) {
+      if (typeof callback === 'function') callback({ success: false, error: "Lizenz ungültig" });
+      return;
+    }
+    if (newUrlaubsData && typeof newUrlaubsData === 'object') {
+      urlaubsState = { ...newUrlaubsData, updatedAt: Date.now() };
+      saveUrlaubsDatabaseAtomically(urlaubsState);
+      socket.broadcast.emit('urlaubsplaner-update', urlaubsState);
+      if (typeof callback === 'function') callback({ success: true });
+    }
+  });
+
   socket.on('check-update-now', (callback) => {
     checkForGitUpdates((result) => {
       if (typeof callback === 'function') callback(result);
-    });
+    }, isServer);
   });
 
   socket.on('trigger-update', () => {
-    triggerUpdateExecution();
+    if (isServer) triggerUpdateExecution();
   });
 
   socket.on('trigger-restart', () => {
@@ -429,6 +484,24 @@ app.post('/api/state', (req, res) => {
   res.json({ success: true });
 });
 
+app.get('/api/urlaubsplaner', (req, res) => {
+  currentLicenseStatus = checkLicense();
+  if (!currentLicenseStatus.valid) return res.status(403).json({ error: "Lizenz ungültig", license: currentLicenseStatus });
+  res.json({ data: urlaubsState });
+});
+
+app.post('/api/urlaubsplaner', (req, res) => {
+  currentLicenseStatus = checkLicense();
+  if (!currentLicenseStatus.valid) return res.status(403).json({ error: "Lizenz ungültig", license: currentLicenseStatus });
+  if (req.body && typeof req.body === 'object') {
+    urlaubsState = { ...req.body, updatedAt: Date.now() };
+    saveUrlaubsDatabaseAtomically(urlaubsState);
+    io.emit('urlaubsplaner-update', urlaubsState);
+    return res.json({ success: true, data: urlaubsState });
+  }
+  res.status(400).json({ error: "Ungültige Daten" });
+});
+
 app.get('/api/license', (req, res) => {
   res.json(checkLicense());
 });
@@ -438,10 +511,14 @@ app.post('/api/activate-license', (req, res) => {
 });
 
 app.get('/api/check-update', (req, res) => {
-  checkForGitUpdates((result) => res.json(result));
+  const isServer = isLocalhostAddress(req.ip);
+  checkForGitUpdates((result) => res.json(result), isServer);
 });
 
 app.post('/api/trigger-update', (req, res) => {
+  if (!isLocalhostAddress(req.ip)) {
+    return res.status(403).json({ success: false, message: "Updates dürfen nur direkt auf dem Server-PC gestartet werden." });
+  }
   triggerUpdateExecution();
   res.json({ success: true, message: "Update gestartet" });
 });
@@ -467,13 +544,11 @@ setInterval(() => {
   io.emit('license-status', currentLicenseStatus);
 }, 30 * 60 * 1000);
 
-// Alle 15 Minuten im Hintergrund auf neue Releases pruefen
 setInterval(() => {
-  checkForGitUpdates(null);
+  checkForGitUpdates(null, false);
 }, 15 * 60 * 1000);
 
-// 10 Sekunden nach Serverstart einmalig pruefen
-setTimeout(() => checkForGitUpdates(null), 10000);
+setTimeout(() => checkForGitUpdates(null, false), 10000);
 
 // ==============================================================================
 // 10. SERVER START (PORT 3000)

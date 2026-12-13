@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Urlaubs- & Vertretungsplaner</title>
+    <script src="/socket.io/socket.io.js"></script>
     <style>
         :root {
             /* Praxis-Farben */
@@ -60,6 +61,14 @@
             letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700;
         }
         .header-title .aerzte-subline { font-size: 0.82rem; color: #666; margin-top: 3px; }
+
+        .header-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+        .sync-pill {
+            font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px;
+            background: rgba(39, 174, 96, 0.12); color: var(--success-color);
+            border: 1px solid rgba(39, 174, 96, 0.4); display: inline-flex; align-items: center; gap: 6px;
+        }
 
         .year-control {
             display: flex; align-items: center; gap: 10px;
@@ -237,7 +246,7 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 10mm 12mm; /* Saubere Ränder: 186mm x 277mm nutzbarer Raum */
+                margin: 10mm 12mm;
             }
 
             html, body {
@@ -255,7 +264,6 @@
                 print-color-adjust: exact !important;
             }
 
-            /* Nicht druckbare UI-Elemente verbergen */
             .container,
             header,
             .tabs,
@@ -265,7 +273,6 @@
                 display: none !important;
             }
 
-            /* Container-Hierarchie im Druckmodus vollständig aufheben */
             .modal-overlay.active {
                 position: static !important;
                 display: block !important;
@@ -315,7 +322,7 @@
                 max-width: 100% !important;
                 height: auto !important;
                 margin: 0 !important;
-                padding: 0 !important; /* Ränder werden vollständig von @page gesteuert */
+                padding: 0 !important;
                 box-shadow: none !important;
                 border: none !important;
                 background: transparent !important;
@@ -324,7 +331,6 @@
                 break-inside: avoid !important;
             }
 
-            /* S/W Kontrast für den Patientenaushang erzwingen */
             .patient-aushang-bw * {
                 color: #000000 !important;
             }
@@ -357,16 +363,19 @@
             </div>
         </div>
 
-        <div class="year-control">
-            <label for="displayYear">Jahr:</label>
-            <select id="displayYear" onchange="changeYear(this.value)">
-                <option value="2025">2025</option>
-                <option value="2026">2026</option>
-                <option value="2027" selected>2027</option>
-                <option value="2028">2028</option>
-                <option value="2029">2029</option>
-                <option value="2030">2030</option>
-            </select>
+        <div class="header-controls">
+            <div id="syncStatusPill" class="sync-pill">🔄 Synchronisiert</div>
+            <div class="year-control">
+                <label for="displayYear">Jahr:</label>
+                <select id="displayYear" onchange="changeYear(this.value)">
+                    <option value="2025">2025</option>
+                    <option value="2026">2026</option>
+                    <option value="2027" selected>2027</option>
+                    <option value="2028">2028</option>
+                    <option value="2029">2029</option>
+                    <option value="2030">2030</option>
+                </select>
+            </div>
         </div>
     </header>
 
@@ -391,7 +400,7 @@
                 </div>
             </h2>
             <div class="info-hint" style="padding:8px 12px; margin-bottom:12px;">
-                💡 <strong>Zeitblöcke &amp; Unterkategorisierung:</strong> Jeder Schließungsblock kann mehrere Vertreter mit ihren individuellen Zeiträumen (volle Zeit oder Teiltage) enthalten. Das Dokument bezieht sich immer auf den gesamten Block und listet alle Vertreter auf einem einzigen, DIN A4-optimierten Schild auf.
+                💡 <strong>Zeitblöcke & Zentrale Synchronisation:</strong> Alle Änderungen und eingespielten Backups werden automatisch über den Praxis-Server gespeichert und sofort an alle anderen Arbeitsplätze übertragen.
             </div>
             <table>
                 <thead>
@@ -419,7 +428,7 @@
                     <tr>
                         <th style="width: 24%;">Zeitblock</th>
                         <th style="width: 14%;">Status</th>
-                        <th>Vertretene Praxen &amp; Tage</th>
+                        <th>Vertretene Praxen & Tage</th>
                         <th style="width: 22%; text-align:right;">Aktionen</th>
                     </tr>
                 </thead>
@@ -539,15 +548,15 @@
     <!-- TAB 4: EINSTELLUNGEN -->
     <div id="praxisprofil" class="tab-content">
         <div class="card">
-            <h2>Praxisform &amp; Basisdaten</h2>
+            <h2>Praxisform & Basisdaten</h2>
             <form id="formPraxisProfil" onsubmit="event.preventDefault(); savePraxisProfile();">
                 <div class="grid-2">
                     <div class="form-group"><label>Praxisname *</label><input type="text" id="cfgPraxisName" required></div>
                     <div class="form-group"><label>Praxisform / Zusatz</label><input type="text" id="cfgPraxisForm" placeholder="z. B. Berufsausübungsgemeinschaft (BAG)"></div>
                 </div>
                 <div class="grid-2">
-                    <div class="form-group"><label>Straße &amp; Hausnummer</label><input type="text" id="cfgStrasse"></div>
-                    <div class="form-group"><label>PLZ &amp; Ort</label><input type="text" id="cfgPlzOrt"></div>
+                    <div class="form-group"><label>Straße & Hausnummer</label><input type="text" id="cfgStrasse"></div>
+                    <div class="form-group"><label>PLZ & Ort</label><input type="text" id="cfgPlzOrt"></div>
                 </div>
                 <div class="grid-2">
                     <div class="form-group"><label>Telefonnummer</label><input type="tel" id="cfgTelefon"></div>
@@ -576,7 +585,7 @@
         </div>
 
         <div class="card">
-            <h2>Textvorlagen, Anschreiben &amp; Praxishinweise</h2>
+            <h2>Textvorlagen, Anschreiben & Praxishinweise</h2>
             <div class="form-group">
                 <label>1. Anschreiben: Allgemeine Urlaubsanfrage an Kollegen (Rundschreiben)</label>
                 <textarea id="customAnfrageText" rows="3"></textarea>
@@ -616,9 +625,9 @@
         </div>
 
         <div class="card">
-            <h2>Datensicherung &amp; Wiederherstellung</h2>
+            <h2>Datensicherung & Wiederherstellung</h2>
             <p style="color:#666; font-size:0.9rem;">
-                Sichern Sie Ihre gesamten Einträge als Datei auf Ihrem PC/Server oder spielen Sie eine frühere Sicherung wieder ein:
+                Sichern Sie Ihre gesamten Einträge als Datei auf Ihrem PC/Server oder spielen Sie eine frühere Sicherung wieder ein (wird automatisch auf alle Arbeitsplätze übertragen):
             </p>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
                 <button type="button" onclick="exportData()" class="btn-outline">💾 Sicherungsdatei herunterladen (.json)</button>
@@ -633,7 +642,7 @@
     <div class="modal-dialog" style="max-width: 560px;">
         <div class="modal-header">
             <h3 id="modalVertreterTitle">Vertreter zu Zeitblock zuordnen</h3>
-            <button onclick="closeAddVertreterModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+            <button onclick="closeAddVertreterModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">×</button>
         </div>
         <div class="modal-body" style="background:#ffffff; padding:22px;">
             <input type="hidden" id="modalEntryId" value="">
@@ -666,7 +675,7 @@
     <div class="modal-dialog" style="max-width: 520px;">
         <div class="modal-header">
             <h3>Zeitblock bearbeiten</h3>
-            <button onclick="closeEditBlockModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+            <button onclick="closeEditBlockModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">×</button>
         </div>
         <div class="modal-body" style="background:#ffffff; padding:22px;">
             <input type="hidden" id="editBlockId" value="">
@@ -695,7 +704,7 @@
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 id="modalPrintTitle">Druckvorschau / PDF erstellen</h3>
-            <button onclick="closePrintModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+            <button onclick="closePrintModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">×</button>
         </div>
         <div class="modal-body">
             <div id="printSheet" class="sheet-preview"></div>
@@ -708,6 +717,9 @@
 </div>
 
 <script>
+    const API_BASE = `http://${window.location.hostname}:3000`;
+    let syncSocket = null;
+
     let myPraxis = JSON.parse(localStorage.getItem('my_praxis_profile_v2')) || {
         name: "Praxis Rodriguez", praxisform: "Facharzt für Allgemeinmedizin", strasse: "Mühldamm 3", plzOrt: "96450 Coburg", telefon: "09561 - 401 33 88", email: "info@praxisrodriguez.de", logoData: "",
         aerzte: [{ id: 'a_1', name: "David Rodriguez Alonso", fach: "Facharzt für Allgemeinmedizin" }]
@@ -795,7 +807,6 @@
                     ]
                 }
             ];
-            saveData();
         }
     } catch(e) {
         console.error("Initialisierungsfehler:", e);
@@ -816,14 +827,63 @@
     let defaultZusageText = `vielen Dank für die kollegiale Anfrage zur Urlaubsvertretung.\nGerne teilen wir Ihnen mit, dass wir die Vertretung für Ihre Praxis an folgenden Tagen verbindlich übernehmen:`;
     let customZusageText = localStorage.getItem('rodriguez_zusage_text') || defaultZusageText;
 
-    window.onload = () => {
-        const savedYear = localStorage.getItem('rodriguez_selected_year');
-        if (savedYear) {
-            const yearSelect = document.getElementById('displayYear');
-            ensureYearOption(savedYear);
-            yearSelect.value = savedYear;
+    function buildPayloadObject() {
+        return {
+            myPraxis,
+            kollegen,
+            urlaube,
+            customAushangText,
+            customHzvPatientenHinweis,
+            customHzvMfaHinweis,
+            customAnfrageText,
+            customZusageText
+        };
+    }
+
+    function applyIncomingServerPayload(data, shouldWriteLocal = true) {
+        if (!data || typeof data !== 'object') return;
+
+        if (data.myPraxis) myPraxis = data.myPraxis;
+        if (Array.isArray(data.kollegen)) {
+            kollegen = data.kollegen.map(k => ({
+                id: k.id,
+                praxisname: k.praxisname || k.name || '',
+                arztname: k.arztname || '',
+                name: (k.praxisname || k.name || '') + (k.arztname ? ' (' + k.arztname + ')' : ''),
+                tel: k.tel || '',
+                adresse: k.adresse || '',
+                hzv: !!k.hzv
+            }));
+        }
+        if (Array.isArray(data.urlaube)) {
+            urlaube = data.urlaube.map(u => {
+                if (!u.vertreter) {
+                    u.vertreter = [];
+                    if (u.kollegenIds && Array.isArray(u.kollegenIds)) {
+                        u.kollegenIds.forEach(kid => {
+                            u.vertreter.push({ kollegeId: kid, start: u.start, end: u.end });
+                        });
+                    } else if (u.kollegeId) {
+                        u.vertreter.push({ kollegeId: u.kollegeId, start: u.start, end: u.end });
+                    }
+                }
+                return u;
+            });
+        }
+        if (typeof data.customAushangText === 'string') customAushangText = data.customAushangText;
+        if (typeof data.customHzvPatientenHinweis === 'string') customHzvPatientenHinweis = data.customHzvPatientenHinweis;
+        if (typeof data.customHzvMfaHinweis === 'string') customHzvMfaHinweis = data.customHzvMfaHinweis;
+        if (typeof data.customAnfrageText === 'string') customAnfrageText = data.customAnfrageText;
+        if (typeof data.customZusageText === 'string') customZusageText = data.customZusageText;
+
+        if (shouldWriteLocal) {
+            saveLocalCacheOnly();
         }
 
+        refreshAllViews();
+    }
+
+    function refreshAllViews() {
         applyPraxisProfileUI();
         populateProfileForm();
         renderAerzteTable();
@@ -834,6 +894,89 @@
         document.getElementById('customZusageText').value = customZusageText;
         renderKollegenTable();
         renderTables();
+    }
+
+    function setSyncIndicator(text, isOk = true) {
+        const el = document.getElementById('syncStatusPill');
+        if (!el) return;
+        el.innerText = text;
+        el.style.color = isOk ? 'var(--success-color)' : 'var(--warning-color)';
+        el.style.borderColor = isOk ? 'rgba(39, 174, 96, 0.4)' : 'rgba(243, 156, 18, 0.5)';
+        el.style.background = isOk ? 'rgba(39, 174, 96, 0.12)' : 'rgba(243, 156, 18, 0.14)';
+    }
+
+    async function initServerSync() {
+        try {
+            const res = await fetch(`${API_BASE}/api/urlaubsplaner`, { cache: 'no-store' });
+            if (res.ok) {
+                const json = await res.json();
+                if (json && json.data) {
+                    applyIncomingServerPayload(json.data, true);
+                } else {
+                    // Erstbefuellung des Servers, falls noch keine zentrale Datei existiert
+                    await pushStateToServer();
+                }
+                setSyncIndicator('🟢 Live mit Server verbunden', true);
+            }
+        } catch (err) {
+            setSyncIndicator('🟠 Lokalmodus (Server nicht erreichbar)', false);
+        }
+
+        try {
+            if (typeof io === 'function') {
+                syncSocket = io(API_BASE);
+                syncSocket.on('connect', () => {
+                    setSyncIndicator('🟢 Live mit Server verbunden', true);
+                });
+                syncSocket.on('disconnect', () => {
+                    setSyncIndicator('🟠 Verbindung getrennt...', false);
+                });
+                syncSocket.on('urlaubsplaner-update', (serverData) => {
+                    if (serverData) {
+                        applyIncomingServerPayload(serverData, true);
+                        setSyncIndicator('🟢 Synchronisiert (' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ')', true);
+                    }
+                });
+            }
+        } catch (e) {}
+    }
+
+    async function pushStateToServer() {
+        const payload = buildPayloadObject();
+        setSyncIndicator('⏳ Speichere auf Server...', false);
+
+        try {
+            if (syncSocket && syncSocket.connected) {
+                syncSocket.emit('urlaubsplaner-sync', payload, (resp) => {
+                    if (resp && resp.success) {
+                        setSyncIndicator('🟢 Auf allen PCs aktualisiert', true);
+                    }
+                });
+            }
+
+            const res = await fetch(`${API_BASE}/api/urlaubsplaner`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                setSyncIndicator('🟢 Auf allen PCs aktualisiert', true);
+            }
+        } catch (err) {
+            setSyncIndicator('🟠 Lokal gespeichert (Server-Sync offen)', false);
+        }
+    }
+
+    window.onload = async () => {
+        const savedYear = localStorage.getItem('rodriguez_selected_year');
+        if (savedYear) {
+            const yearSelect = document.getElementById('displayYear');
+            ensureYearOption(savedYear);
+            yearSelect.value = savedYear;
+        }
+
+        refreshAllViews();
+        await initServerSync();
     };
 
     function changeYear(val) {
@@ -924,7 +1067,7 @@
         myPraxis.strasse = document.getElementById('cfgStrasse').value.trim();
         myPraxis.plzOrt = document.getElementById('cfgPlzOrt').value.trim();
         myPraxis.email = document.getElementById('cfgEmail').value.trim();
-        saveData(); applyPraxisProfileUI(); renderTables(); alert('Basisdaten gespeichert!');
+        saveData(); applyPraxisProfileUI(); renderTables(); alert('Basisdaten gespeichert und auf alle Arbeitsplätze übertragen!');
     }
 
     function renderAerzteTable() {
@@ -963,14 +1106,6 @@
     function getKollegeArztName(k) {
         if (!k) return '';
         return k.arztname || '';
-    }
-
-    function getKollegeFullName(k) {
-        if (!k) return '';
-        const p = getKollegePraxisName(k);
-        const a = getKollegeArztName(k);
-        if (p && a) return `${p} (${a})`;
-        return p || a;
     }
 
     function renderKollegenTable() {
@@ -1140,7 +1275,7 @@
                                     ${aNameHtml}
                                     <div class="vertreter-subcard-dates">${timeLabel}</div>
                                 </div>
-                                <button class="btn-del-vertreter" onclick="removeVertreterFromBlock(${u.id}, ${idx})" title="Diesen Vertreter aus dem Block entfernen">&times;</button>
+                                <button class="btn-del-vertreter" onclick="removeVertreterFromBlock(${u.id}, ${idx})" title="Diesen Vertreter aus dem Block entfernen">×</button>
                             </div>
                         `;
                     }
@@ -1404,7 +1539,6 @@
             </div>`;
     }
 
-    // 1. ALLGEMEINE URLAUBSANFRAGE AN KOLLEGEN
     function openGeneralAnfrageModal() {
         const selectedYear = document.getElementById('displayYear').value;
         const ownUrlaube = urlaube.filter(u => u.type === 'eigen' && u.start.startsWith(selectedYear))
@@ -1468,7 +1602,6 @@
         document.getElementById('printModal').classList.add('active');
     }
 
-    // 2. INDIVIDUELLES ANTWORT- / ZUSAGE-SCHREIBEN AN EINEN SPEZIELLEN KOLLEGEN
     function openKollegeZusageModal(kollegeId) {
         const k = getKollege(kollegeId);
         if (!k) return;
@@ -1551,7 +1684,6 @@
         document.getElementById('printModal').classList.add('active');
     }
 
-    // 3. PATIENTENAUSHANG (VOLLSTÄNDIG SCHWARZ-WEISS OPTIMIERT)
     function openPatientAushangModal(urlaubId) {
         const u = urlaube.find(item => item.id === urlaubId);
         if (!u) return;
@@ -1627,8 +1759,8 @@
 
                 <div class="sheet-emergency">
                     <strong>Wichtige Notfallnummern außerhalb der Sprechzeiten:</strong><br>
-                    &bull; In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
-                    &bull; Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
+                    • In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
+                    • Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
                 </div>
 
                 <div class="sheet-footer">
@@ -1643,7 +1775,6 @@
         document.getElementById('printModal').classList.add('active');
     }
 
-    // 4. MFA EINZEL-ZETTEL
     function openSingleMfaModal(urlaubId) {
         const u = urlaube.find(item => item.id === urlaubId);
         if (!u) return;
@@ -1701,14 +1832,13 @@
                     <li>Kennzeichnung im System als Vertretungspatient</li>
                 </ul>
             </div>
-            <div class="sheet-footer">Internes Dokument für das Praxisteam &bull; Stand: ${new Date().toLocaleDateString('de-DE')}</div>
+            <div class="sheet-footer">Internes Dokument für das Praxisteam • Stand: ${new Date().toLocaleDateString('de-DE')}</div>
         `;
         document.getElementById('modalPrintTitle').innerText = 'MFA-Vertretungszettel (A4)';
         document.getElementById('printSheet').innerHTML = content;
         document.getElementById('printModal').classList.add('active');
     }
 
-    // 5. MFA JAHRESÜBERSICHT
     function openMfaRangeModal() {
         const selectedYear = document.getElementById('displayYear').value;
         const fremdUrlaube = urlaube.filter(u => u.type === 'fremd' && u.start.startsWith(selectedYear)).sort((a,b) => new Date(a.start) - new Date(b.start));
@@ -1761,7 +1891,7 @@
                 <thead>
                     <tr style="background:#f0f0f0; border-bottom:2px solid #000; text-align:left;">
                         <th style="padding:8px; color:#000; width:28%;">ZEITBLOCK</th>
-                        <th style="padding:8px; color:#000;">VERTRETENE PRAXEN &amp; KONKRETE TAGE</th>
+                        <th style="padding:8px; color:#000;">VERTRETENE PRAXEN & KONKRETE TAGE</th>
                     </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
@@ -1802,7 +1932,7 @@
                 populateProfileForm();
                 applyPraxisProfileUI();
                 saveData();
-                alert('Logo erfolgreich eingelesen und komprimiert gespeichert!');
+                alert('Logo erfolgreich eingelesen und auf alle Arbeitsplätze übertragen!');
             };
             img.src = e.target.result;
         };
@@ -1820,24 +1950,28 @@
         customAnfrageText = document.getElementById('customAnfrageText').value;
         customZusageText = document.getElementById('customZusageText').value;
 
-        localStorage.setItem('rodriguez_aushang_text', customAushangText);
-        localStorage.setItem('rodriguez_hzv_patient_hinweis', customHzvPatientenHinweis);
-        localStorage.setItem('rodriguez_hzv_mfa_hinweis', customHzvMfaHinweis);
-        localStorage.setItem('rodriguez_anfrage_text', customAnfrageText);
-        localStorage.setItem('rodriguez_zusage_text', customZusageText);
-
-        alert('Alle Textvorlagen und Praxishinweise erfolgreich gespeichert!');
+        saveData();
+        alert('Alle Textvorlagen und Praxishinweise gespeichert und auf alle Arbeitsplätze übertragen!');
     }
 
-    function saveData() {
+    function saveLocalCacheOnly() {
         try {
             localStorage.setItem('my_praxis_profile_v2', JSON.stringify(myPraxis));
             localStorage.setItem('rodriguez_kollegen_v3', JSON.stringify(kollegen));
             localStorage.setItem('rodriguez_urlaube_v4', JSON.stringify(urlaube));
+            localStorage.setItem('rodriguez_aushang_text', customAushangText);
+            localStorage.setItem('rodriguez_hzv_patient_hinweis', customHzvPatientenHinweis);
+            localStorage.setItem('rodriguez_hzv_mfa_hinweis', customHzvMfaHinweis);
+            localStorage.setItem('rodriguez_anfrage_text', customAnfrageText);
+            localStorage.setItem('rodriguez_zusage_text', customZusageText);
         } catch(e) {
-            console.error("Fehler beim Speichern:", e);
-            alert("Hinweis: Der lokale Browser-Speicher ist voll oder gesperrt. Bitte exportieren Sie regelmäßig Ihre Sicherungsdatei!");
+            console.error("Fehler beim lokalen Zwischenspeichern:", e);
         }
+    }
+
+    function saveData() {
+        saveLocalCacheOnly();
+        pushStateToServer();
     }
 
     function formatDate(dStr) {
@@ -1845,9 +1979,7 @@
     }
 
     function exportData() {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ 
-            myPraxis, kollegen, urlaube, customAushangText, customHzvPatientenHinweis, customHzvMfaHinweis, customAnfrageText, customZusageText 
-        }));
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(buildPayloadObject(), null, 2));
         const dlNode = document.createElement('a'); dlNode.setAttribute("href", dataStr);
         dlNode.setAttribute("download", `Urlaubsplan_Backup_${new Date().toISOString().split('T')[0]}.json`);
         document.body.appendChild(dlNode); dlNode.click(); dlNode.remove();
@@ -1862,61 +1994,13 @@
         if (!file) return;
         
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = async function(e) {
             try {
                 const data = JSON.parse(e.target.result);
-                if (data.myPraxis) myPraxis = data.myPraxis;
-                if (data.kollegen) {
-                    kollegen = data.kollegen.map(k => ({
-                        id: k.id,
-                        praxisname: k.praxisname || k.name || '',
-                        arztname: k.arztname || '',
-                        name: (k.praxisname || k.name || '') + (k.arztname ? ' (' + k.arztname + ')' : ''),
-                        tel: k.tel || '',
-                        adresse: k.adresse || '',
-                        hzv: !!k.hzv
-                    }));
-                }
-                if (data.urlaube) {
-                    urlaube = data.urlaube.map(u => {
-                        if (!u.vertreter) {
-                            u.vertreter = [];
-                            if (u.kollegenIds && Array.isArray(u.kollegenIds)) {
-                                u.kollegenIds.forEach(kid => {
-                                    u.vertreter.push({ kollegeId: kid, start: u.start, end: u.end });
-                                });
-                            } else if (u.kollegeId) {
-                                u.vertreter.push({ kollegeId: u.kollegeId, start: u.start, end: u.end });
-                            }
-                        }
-                        return u;
-                    });
-                }
-                if (data.customAushangText) customAushangText = data.customAushangText;
-                if (data.customHzvPatientenHinweis) customHzvPatientenHinweis = data.customHzvPatientenHinweis;
-                if (data.customHzvMfaHinweis) customHzvMfaHinweis = data.customHzvMfaHinweis;
-                if (data.customAnfrageText) customAnfrageText = data.customAnfrageText;
-                if (data.customZusageText) customZusageText = data.customZusageText;
+                applyIncomingServerPayload(data, true);
+                await pushStateToServer();
 
-                saveData();
-                localStorage.setItem('rodriguez_aushang_text', customAushangText);
-                localStorage.setItem('rodriguez_hzv_patient_hinweis', customHzvPatientenHinweis);
-                localStorage.setItem('rodriguez_hzv_mfa_hinweis', customHzvMfaHinweis);
-                localStorage.setItem('rodriguez_anfrage_text', customAnfrageText);
-                localStorage.setItem('rodriguez_zusage_text', customZusageText);
-
-                applyPraxisProfileUI();
-                populateProfileForm();
-                renderAerzteTable();
-                document.getElementById('customAushangText').value = customAushangText;
-                document.getElementById('customHzvPatientenHinweis').value = customHzvPatientenHinweis;
-                document.getElementById('customHzvMfaHinweis').value = customHzvMfaHinweis;
-                document.getElementById('customAnfrageText').value = customAnfrageText;
-                document.getElementById('customZusageText').value = customZusageText;
-                renderKollegenTable();
-                renderTables();
-
-                alert('✅ Sicherungsdatei erfolgreich eingespielt! Alle Urlaube, Vertretungen und Praxisdaten wurden wiederhergestellt.');
+                alert('✅ Sicherungsdatei erfolgreich eingespielt und an den Server sowie alle anderen Arbeitsplätze übertragen!');
             } catch(err) {
                 alert('Fehler beim Einlesen der Sicherungsdatei: ' + err.message);
             }
