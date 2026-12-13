@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urlaubs- & Vertretungsplaner</title>
+    <style>
+        :root {
+            /* Praxis-Farben */
+            --primary-gray: #575757;
+            --accent-gold: #ECC793;
+            --dark-gold: #cfa164;
+            --bg-color: #f7f7f8;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --border-color: #e0e0e0;
+            --danger-color: #c0392b;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --info-color: #2980b9;
+            --hzv-color: #1976d2;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 16px;
+            line-height: 1.5;
+        }
+
+        .container { max-width: 1220px; margin: 0 auto; }
+
+        header {
+            background-color: #ffffff;
+            border-radius: 10px;
+            padding: 16px 28px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid var(--accent-gold);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo-wrap { display: flex; align-items: center; gap: 18px; }
+        .logo-img { max-height: 75px; max-width: 180px; width: auto; object-fit: contain; display: block; }
+
+        .header-title h1 {
+            margin: 0; font-size: 1.65rem; color: var(--primary-gray);
+            letter-spacing: 1px; text-transform: uppercase; font-weight: 600;
+        }
+        .header-title .subtitle {
+            margin-top: 2px; font-size: 0.85rem; color: var(--dark-gold);
+            letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700;
+        }
+        .header-title .aerzte-subline { font-size: 0.82rem; color: #666; margin-top: 3px; }
+
+        .year-control {
+            display: flex; align-items: center; gap: 10px;
+            background: #ffffff; border: 1px solid var(--border-color);
+            padding: 6px 14px; border-radius: 20px;
+        }
+        .year-control label { font-size: 0.85rem; font-weight: bold; color: var(--primary-gray); margin: 0; text-transform: uppercase; }
+        .year-control select { border: none; font-size: 1.1rem; font-weight: bold; color: var(--primary-gray); background: transparent; cursor: pointer; outline: none; }
+
+        .tabs {
+            display: flex; background: #ffffff; border-radius: 8px; margin-bottom: 24px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04); overflow: hidden; border: 1px solid var(--border-color); flex-wrap: wrap;
+        }
+        .tab {
+            flex: 1; min-width: 180px; padding: 14px 18px; text-align: center; cursor: pointer;
+            font-weight: 600; font-size: 0.92rem; color: var(--primary-gray); text-transform: uppercase;
+            letter-spacing: 0.5px; border-bottom: 3px solid transparent; transition: all 0.2s ease;
+        }
+        .tab:hover { background-color: #fafafa; }
+        .tab.active { color: #222222; background-color: rgba(236, 199, 147, 0.15); border-bottom-color: var(--accent-gold); }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--card-bg); border-radius: 8px; padding: 22px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04); border: 1px solid var(--border-color);
+            border-top: 3px solid var(--primary-gray); margin-bottom: 20px;
+        }
+        .card h2 { margin-top: 0; margin-bottom: 16px; font-size: 1.25rem; color: var(--primary-gray); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary-gray); }
+
+        input[type="date"], input[type="text"], input[type="tel"], input[type="email"], textarea, select {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 5px;
+            font-size: 0.95rem; background: #fdfdfd; color: #333333; font-family: inherit;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--dark-gold); box-shadow: 0 0 0 3px rgba(236, 199, 147, 0.3); }
+
+        .date-range { display: flex; align-items: center; gap: 10px; }
+        .date-range span { color: var(--primary-gray); font-weight: bold; }
+
+        button {
+            background-color: var(--accent-gold); color: #222222; border: none;
+            padding: 10px 18px; font-size: 0.88rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.5px; border-radius: 5px; cursor: pointer; transition: all 0.2s;
+            display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+        }
+        button:hover { background-color: var(--dark-gold); }
+        button.btn-outline { background: transparent; color: var(--primary-gray); border: 1px solid var(--primary-gray); }
+        button.btn-outline:hover { background: var(--primary-gray); color: #ffffff; }
+        button.btn-print { background-color: #ffffff; color: var(--primary-gray); border: 1px solid var(--dark-gold); padding: 6px 12px; font-size: 0.8rem; }
+        button.btn-print:hover { background-color: var(--accent-gold); color: #222222; }
+        button.btn-danger { background: transparent; color: var(--danger-color); border: 1px solid var(--danger-color); padding: 6px 10px; font-size: 0.8rem; }
+        button.btn-danger:hover { background: var(--danger-color); color: #ffffff; }
+        button.btn-small { padding: 4px 8px; font-size: 0.75rem; text-transform: none; letter-spacing: 0; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 14px 14px; text-align: left; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+        th { background-color: #fafafa; color: var(--primary-gray); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+
+        .badge { padding: 4px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: inline-block; margin-bottom: 4px; }
+        .badge-covered { background: rgba(39, 174, 96, 0.12); color: var(--success-color); border: 1px solid var(--success-color); }
+        .badge-partial { background: rgba(243, 156, 18, 0.15); color: var(--warning-color); border: 1px solid var(--warning-color); }
+        .badge-open { background: rgba(192, 57, 43, 0.12); color: var(--danger-color); border: 1px solid var(--danger-color); }
+        .badge-support { background: rgba(236, 199, 147, 0.25); color: #444444; border: 1px solid var(--dark-gold); }
+        
+        .badge-hzv {
+            background-color: var(--hzv-color);
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            letter-spacing: 0.5px;
+            vertical-align: middle;
+            margin-left: 6px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            white-space: nowrap;
+        }
+
+        .vertreter-block-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 280px; }
+        .vertreter-subcard {
+            background: #ffffff; border: 1px solid var(--border-color); border-left: 4px solid var(--accent-gold);
+            border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;
+            gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+        .vertreter-subcard.is-partial { border-left-color: var(--dark-gold); background: #fffcf8; }
+        .vertreter-subcard-info { display: flex; flex-direction: column; gap: 2px; }
+        .vertreter-subcard-name { font-weight: 600; color: #222; display: flex; align-items: center; gap: 6px; font-size: 0.92rem; }
+        .vertreter-subcard-dates { font-size: 0.82rem; color: var(--primary-gray); font-weight: 500; }
+        .btn-del-vertreter { background: transparent; border: none; color: #999; font-size: 1.25rem; cursor: pointer; padding: 2px 6px; line-height: 1; border-radius: 4px; transition: all 0.2s; }
+        .btn-del-vertreter:hover { color: var(--danger-color); background: rgba(192, 57, 43, 0.1); }
+        .btn-add-vertreter-trigger {
+            background: transparent; border: 1px dashed var(--dark-gold); color: var(--primary-gray);
+            padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+            align-self: flex-start; transition: all 0.2s; display: inline-flex; align-items: center; gap: 5px;
+        }
+        .btn-add-vertreter-trigger:hover { background: rgba(236, 199, 147, 0.15); border-color: var(--accent-gold); color: #222; }
+
+        .action-cell { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+        .info-hint { background: #f8f9fa; border-left: 4px solid var(--accent-gold); padding: 12px 16px; border-radius: 4px; margin-bottom: 18px; font-size: 0.88rem; color: #555; line-height: 1.5; }
+
+        .logo-preview-box { display: flex; align-items: center; gap: 20px; padding: 16px; background: #fafafa; border: 1px dashed var(--border-color); border-radius: 6px; margin-top: 8px; }
+        .logo-preview-img { max-height: 90px; max-width: 220px; object-fit: contain; border: 1px solid #e0e0e0; background: white; padding: 4px; border-radius: 4px; }
+
+        /* Modal Basis */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.65); z-index: 1000; overflow-y: auto; padding: 20px; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-dialog { background: #ffffff; width: 100%; max-width: 880px; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.3); overflow: hidden; display: flex; flex-direction: column; max-height: 94vh; }
+        .modal-header { background: var(--primary-gray); color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+        .modal-body { padding: 24px; overflow-y: auto; background: #eef0f3; }
+        .modal-footer { background: #ffffff; padding: 14px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px; }
+
+        /* A4 Standard-Vorschau (Bildschirm) */
+        .sheet-preview { background: #ffffff; padding: 36px 42px; margin: 0 auto; width: 100%; max-width: 700px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-radius: 4px; color: #111; }
+        .sheet-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--accent-gold); padding-bottom: 14px; margin-bottom: 18px; gap: 20px; }
+        .sheet-logo-area { display: flex; align-items: center; gap: 14px; }
+        .sheet-logo-img { max-height: 55px; max-width: 170px; width: auto; object-fit: contain; }
+        .sheet-praxis-data { text-align: right; font-size: 0.82rem; color: #333; line-height: 1.35; }
+        
+        .sheet-title { text-align: center; margin-bottom: 16px; }
+        .sheet-title h1 { color: #111; margin: 0 0 4px 0; font-size: 1.65rem; letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
+        .sheet-date-box { display: inline-block; background: #f2f2f2; border: 2px solid #000; padding: 6px 20px; border-radius: 4px; font-size: 1.25rem; font-weight: 800; color: #000; margin-top: 6px; }
+
+        .sheet-box { background: #ffffff; border: 1.5px solid #000; border-left: 6px solid #000; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
+        .sheet-box h3 { margin: 0 0 4px 0; color: #000; font-size: 1.15rem; font-weight: 800; }
+        .sheet-box p { margin: 3px 0; font-size: 0.95rem; }
+
+        .boxes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+        .boxes-grid.single { grid-template-columns: 1fr; }
+
+        .sheet-emergency { margin-top: 14px; padding: 8px 12px; background: #ffffff; border: 1.5px solid #000; border-radius: 4px; font-size: 0.82rem; color: #000; line-height: 1.4; }
+        .sheet-footer { margin-top: 14px; text-align: center; font-size: 0.85rem; color: #000; border-top: 1px solid #000; padding-top: 8px; line-height: 1.35; }
+
+        .letter-recipient-box { margin-bottom: 20px; font-size: 0.95rem; color: #222; line-height: 1.4; }
+        .letter-meta { text-align: right; font-size: 0.88rem; color: #555; margin-bottom: 20px; }
+        .letter-subject { font-size: 1.2rem; font-weight: bold; color: #111; border-bottom: 1px solid #ddd; padding-bottom: 8px; margin-bottom: 18px; }
+        .letter-dates-list { background: #fafafa; border: 1px solid var(--border-color); border-left: 4px solid var(--dark-gold); border-radius: 6px; padding: 14px 20px; margin: 16px 0; font-size: 1rem; line-height: 1.7; }
+
+        /* ========================================================
+           SPEZIFISCHE SCHWARZ-WEISS-OPTIMIERUNG (PATIENTENAUSHANG)
+           ======================================================== */
+        .patient-aushang-bw { color: #000000; background: #ffffff; }
+        .patient-aushang-bw .sheet-header { border-bottom: 2.5px solid #000000 !important; padding-bottom: 12px; margin-bottom: 16px; }
+        .patient-aushang-bw .sheet-logo-img { filter: grayscale(100%) contrast(140%) !important; max-height: 55px; }
+        .patient-aushang-bw .sheet-praxis-data { color: #000000 !important; font-size: 0.82rem; }
+        .patient-aushang-bw .sheet-title h1 { color: #000000 !important; font-size: 1.6rem; letter-spacing: 1.5px; }
+        .patient-aushang-bw .sheet-date-box { border: 2.5px solid #000000 !important; background: #f2f2f2 !important; color: #000000 !important; font-weight: 800; font-size: 1.25rem; }
+        .patient-aushang-bw .sheet-box { border: 1.5px solid #000000 !important; border-left: 6px solid #000000 !important; background: #ffffff !important; color: #000000 !important; }
+        .patient-aushang-bw .sheet-emergency { border: 1.5px solid #000000 !important; background: #ffffff !important; color: #000000 !important; }
+        .patient-aushang-bw .sheet-footer { border-top: 1.5px solid #000000 !important; color: #000000 !important; }
+
+        .badge-hzv-bw {
+            background: #000000 !important; color: #ffffff !important; border: 1px solid #000000 !important;
+            font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 3px; letter-spacing: 0.5px;
+            display: inline-block; white-space: nowrap; vertical-align: middle;
+        }
+
+        .time-banner-bw {
+            border: 1px solid #000000 !important; background: #f0f0f0 !important; color: #000000 !important;
+            font-weight: 700; font-size: 0.86rem; padding: 3px 8px; border-radius: 3px; margin: 4px 0 6px 0;
+        }
+
+        /* ========================================================
+           PERFEKTE DIN-A4 DRUCK-EINSTELLUNGEN (KEIN ABSCHNEIDEN)
+           ======================================================== */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm; /* Saubere Ränder: 186mm x 277mm nutzbarer Raum */
+            }
+
+            html, body {
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-size: 10.5pt !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            /* Nicht druckbare UI-Elemente verbergen */
+            .container,
+            header,
+            .tabs,
+            .modal-header,
+            .modal-footer,
+            .modal-overlay:not(.active) {
+                display: none !important;
+            }
+
+            /* Container-Hierarchie im Druckmodus vollständig aufheben */
+            .modal-overlay.active {
+                position: static !important;
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: transparent !important;
+                overflow: visible !important;
+                z-index: auto !important;
+            }
+
+            .modal-dialog {
+                position: static !important;
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+                background: transparent !important;
+            }
+
+            .modal-body {
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: transparent !important;
+                overflow: visible !important;
+            }
+
+            .sheet-preview {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important; /* Ränder werden vollständig von @page gesteuert */
+                box-shadow: none !important;
+                border: none !important;
+                background: transparent !important;
+                overflow: visible !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+
+            /* S/W Kontrast für den Patientenaushang erzwingen */
+            .patient-aushang-bw * {
+                color: #000000 !important;
+            }
+            .patient-aushang-bw .badge-hzv-bw {
+                background: #000000 !important;
+                color: #ffffff !important;
+            }
+            .patient-aushang-bw .time-banner-bw {
+                background: #f0f0f0 !important;
+            }
+            .patient-aushang-bw .sheet-date-box {
+                background: #f2f2f2 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;" onchange="importData(event)">
+
+<div class="container">
+    <header>
+        <div class="logo-wrap">
+            <img id="headerLogoImg" src="Rodriguez-Praxis-Logo.png" onerror="handleHeaderLogoError(this)" alt="Praxis Logo" class="logo-img">
+            <div id="headerLogoFallback" style="display:none; width:65px; height:65px; border:2px solid var(--accent-gold); align-items:center; justify-content:center; border-radius:6px; font-size:2rem; font-weight:bold; color:var(--primary-gray);">P</div>
+            <div class="header-title">
+                <h1 id="headerPraxisName">Praxis Rodriguez</h1>
+                <div class="subtitle" id="headerPraxisForm">Gemeinschaftspraxis / BAG</div>
+                <div class="aerzte-subline" id="headerAerzteSubline">David Rodriguez Alonso (Facharzt für Allgemeinmedizin)</div>
+            </div>
+        </div>
+
+        <div class="year-control">
+            <label for="displayYear">Jahr:</label>
+            <select id="displayYear" onchange="changeYear(this.value)">
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027" selected>2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+            </select>
+        </div>
+    </header>
+
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab(event, 'uebersicht')">1. Übersicht</div>
+        <div class="tab" onclick="switchTab(event, 'erfassen')">2. Vertretungen</div>
+        <div class="tab" onclick="switchTab(event, 'stammdaten')">3. Kollegen</div>
+        <div class="tab" onclick="switchTab(event, 'praxisprofil')">⚙️ 4. Einstellungen</div>
+    </div>
+
+    <!-- TAB 1: ÜBERSICHT -->
+    <div id="uebersicht" class="tab-content active">
+        <div class="card">
+            <h2>
+                <span id="titleOwnUrlaub">Unsere Praxis geschlossen (Urlaubs-Zeitblöcke)</span>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button onclick="openGeneralAnfrageModal()" class="btn-print" style="font-weight:bold; background-color:rgba(236, 199, 147, 0.25); border-color:var(--dark-gold);">
+                        ✉️ Urlaubsanfrage an Kollegen (PDF)
+                    </button>
+                    <button onclick="exportData()" class="btn-outline" style="font-size:0.75rem; padding:6px 12px;">💾 Backup sichern</button>
+                    <button onclick="triggerImport()" class="btn-outline" style="font-size:0.75rem; padding:6px 12px; background:#f0f3f6;">📂 Backup einspielen</button>
+                </div>
+            </h2>
+            <div class="info-hint" style="padding:8px 12px; margin-bottom:12px;">
+                💡 <strong>Zeitblöcke &amp; Unterkategorisierung:</strong> Jeder Schließungsblock kann mehrere Vertreter mit ihren individuellen Zeiträumen (volle Zeit oder Teiltage) enthalten. Das Dokument bezieht sich immer auf den gesamten Block und listet alle Vertreter auf einem einzigen, DIN A4-optimierten Schild auf.
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 24%;">Zeitblock</th>
+                        <th style="width: 14%;">Status</th>
+                        <th>Vertretung durch (konkreter Zeitraum)</th>
+                        <th style="width: 22%; text-align:right;">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody id="tableEigenerUrlaub"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>
+                <span id="titleSupportUrlaub">Wir übernehmen Vertretung (Vertretungs-Zeitblöcke)</span>
+                <button onclick="openMfaRangeModal()" class="btn-print" style="font-weight:bold;">📋 Jahresübersicht drucken</button>
+            </h2>
+            <div class="info-hint" style="padding:8px 12px; margin-bottom:12px;">
+                Ihre Vertretungsdienste gebündelt nach Zeitblöcken. MFAs sehen sofort auf einen Blick, welche Kollegen an welchen Tagen vertreten werden und ob HZV-Patienten vorliegen.
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 24%;">Zeitblock</th>
+                        <th style="width: 14%;">Status</th>
+                        <th>Vertretene Praxen &amp; Tage</th>
+                        <th style="width: 22%; text-align:right;">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody id="tableFremdVertretung"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 2: ERFASSEN -->
+    <div id="erfassen" class="tab-content">
+        <div class="grid-2">
+            <div class="card">
+                <h2>Neuen Urlaubs-Zeitblock für unsere Praxis anlegen</h2>
+                <form id="formEigen">
+                    <div class="form-group">
+                        <label>Gesamter Zeitraum des Blocks (von - bis) *</label>
+                        <div class="date-range">
+                            <input type="date" id="eigenStart" required>
+                            <span>bis</span>
+                            <input type="date" id="eigenEnd" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Optionale Bezeichnung (z. B. Osterferien, Pfingsten, Sommerurlaub)</label>
+                        <input type="text" id="eigenTitel" placeholder="z. B. Osterurlaub">
+                    </div>
+                    <div class="info-hint" style="padding:10px; margin-top:10px;">
+                        💡 <strong>Tipp:</strong> Legen Sie hier den übergeordneten Urlaubsblock an. Im Anschluss können Sie in der <strong>Übersicht (Reiter 1)</strong> mit einem Klick Vertreter für die volle Zeit oder für konkrete Teiltage unterkategorisieren.
+                    </div>
+                    <button type="button" onclick="addEigen()" style="width:100%; margin-top:8px;">➕ Urlaubs-Zeitblock speichern</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Neuen Vertretungs-Zeitblock anlegen (Wir vertreten andere)</h2>
+                <form id="formFremd">
+                    <div class="form-group">
+                        <label>Gesamter Zeitraum des Blocks (von - bis) *</label>
+                        <div class="date-range">
+                            <input type="date" id="fremdStart" required>
+                            <span>bis</span>
+                            <input type="date" id="fremdEnd" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Optionale Bezeichnung</label>
+                        <input type="text" id="fremdTitel" placeholder="z. B. Vertretungswoche">
+                    </div>
+                    <div class="info-hint" style="padding:10px; margin-top:10px;">
+                        💡 Nach dem Speichern weisen Sie in der <strong>Übersicht (Reiter 1)</strong> die einzelnen Kollegen und deren konkrete Vertretungstage zu.
+                    </div>
+                    <button type="button" onclick="addFremd()" style="width:100%; margin-top:8px;">➕ Vertretungs-Zeitblock speichern</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: KOLLEGEN VERWALTEN -->
+    <div id="stammdaten" class="tab-content">
+        <div class="card">
+            <h2><span id="stammdatenFormTitle">Kolleg:in / Praxis hinzufügen</span>
+                <button type="button" id="btnCancelEdit" onclick="cancelEditKollege()" class="btn-outline" style="display:none; font-size:0.75rem;">Abbrechen</button>
+            </h2>
+            <form id="formKollege" onsubmit="event.preventDefault(); saveKollege();">
+                <input type="hidden" id="kollegeEditId" value="">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Praxisname *</label>
+                        <input type="text" id="kPraxisName" placeholder="z. B. CreidMed Hausarztzentrum oder Praxis Dr. Höfer" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Arztname / Inhaberin (inkl. Titel)</label>
+                        <input type="text" id="kArztName" placeholder="z. B. Dr. med. Thomas Höfer">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Telefonnummer *</label>
+                        <input type="tel" id="kTel" placeholder="z. B. 09561 / 75050" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Praxisanschrift *</label>
+                        <input type="text" id="kAdresse" placeholder="z. B. Bahnhofstraße 14, 96450 Coburg" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 10px; margin-bottom: 20px;">
+                    <label class="cb-item" style="display:inline-flex; width:auto; font-weight:normal; cursor:pointer; padding:10px 14px; border-color:var(--hzv-color); background:#f4f9fd;">
+                        <input type="checkbox" id="kHzv" style="width:18px; height:18px; accent-color:var(--hzv-color);">
+                        <strong style="color:var(--hzv-color);">✓ Praxis nimmt an der Hausarztzentrierten Versorgung (HZV) teil</strong>
+                    </label>
+                </div>
+                <button type="submit" id="btnSaveKollege">Kolleg:in speichern</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Aktuell hinterlegter Vertretungsring</h2>
+            <div class="info-hint" style="padding:8px 12px; margin-bottom:12px;">
+                Über die Schaltfläche <strong>„✉️ Antwort-Brief“</strong> können Sie für jeden Kollegen ein individuelles Antwortschreiben (Bestätigung der übernommenen konkreten Vertretungstage) als PDF erstellen.
+            </div>
+            <table class="kollegen-table">
+                <thead>
+                    <tr>
+                        <th>Praxisname</th>
+                        <th>Ärztin / Arzt</th>
+                        <th>HZV-Status</th>
+                        <th>Telefonnummer</th>
+                        <th>Anschrift</th>
+                        <th style="text-align:right;">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyKollegenList"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 4: EINSTELLUNGEN -->
+    <div id="praxisprofil" class="tab-content">
+        <div class="card">
+            <h2>Praxisform &amp; Basisdaten</h2>
+            <form id="formPraxisProfil" onsubmit="event.preventDefault(); savePraxisProfile();">
+                <div class="grid-2">
+                    <div class="form-group"><label>Praxisname *</label><input type="text" id="cfgPraxisName" required></div>
+                    <div class="form-group"><label>Praxisform / Zusatz</label><input type="text" id="cfgPraxisForm" placeholder="z. B. Berufsausübungsgemeinschaft (BAG)"></div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group"><label>Straße &amp; Hausnummer</label><input type="text" id="cfgStrasse"></div>
+                    <div class="form-group"><label>PLZ &amp; Ort</label><input type="text" id="cfgPlzOrt"></div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group"><label>Telefonnummer</label><input type="tel" id="cfgTelefon"></div>
+                    <div class="form-group"><label>E-Mail</label><input type="email" id="cfgEmail"></div>
+                </div>
+                <button type="submit">💾 Basisdaten speichern</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2><span id="aerzteFormTitle">Ärztin / Arzt hinzufügen</span>
+                <button type="button" id="btnCancelArztEdit" onclick="cancelEditArzt()" class="btn-outline" style="display:none; font-size:0.75rem;">Abbrechen</button>
+            </h2>
+            <form id="formArzt" onsubmit="event.preventDefault(); saveArzt();" style="background:#fafafa; padding:16px; border-radius:6px; border:1px solid var(--border-color); margin-bottom:20px;">
+                <input type="hidden" id="arztEditId" value="">
+                <div class="grid-2">
+                    <div class="form-group" style="margin-bottom:0;"><label>Name inkl. Titel *</label><input type="text" id="arztName" required></div>
+                    <div class="form-group" style="margin-bottom:0;"><label>Fachgebiet / Zusatz</label><input type="text" id="arztFach"></div>
+                </div>
+                <div style="margin-top:14px;"><button type="submit" id="btnSaveArzt">➕ Arzt eintragen</button></div>
+            </form>
+            <table style="margin-top:10px;">
+                <thead><tr><th>Name</th><th>Fachgebiet</th><th style="text-align:right;">Aktionen</th></tr></thead>
+                <tbody id="tbodyAerzteList"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Textvorlagen, Anschreiben &amp; Praxishinweise</h2>
+            <div class="form-group">
+                <label>1. Anschreiben: Allgemeine Urlaubsanfrage an Kollegen (Rundschreiben)</label>
+                <textarea id="customAnfrageText" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>2. Anschreiben: Individuelles Antwortschreiben / Zusage an einen Kollegen</label>
+                <textarea id="customZusageText" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>3. Einleitungstext für den Patientenaushang</label>
+                <textarea id="customAushangText" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>4. Praxishinweis für Patienten (erscheint bei HZV-Praxen auf dem Aushang)</label>
+                <textarea id="customHzvPatientenHinweis" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+                <label>5. Praxishinweis für das Praxisteam / MFA (erscheint auf dem Vertretungsdienstzettel)</label>
+                <textarea id="customHzvMfaHinweis" rows="2"></textarea>
+            </div>
+            <button type="button" onclick="saveAushangText()" class="btn-outline">💾 Alle Textvorlagen speichern</button>
+        </div>
+
+        <div class="card">
+            <h2>Praxis-Logo vom PC auswählen</h2>
+            <div class="form-group">
+                <input type="file" id="logoFileInput" accept="image/png, image/jpeg, image/jpg, image/webp, image/svg+xml" onchange="handleLogoFileSelect(event)">
+            </div>
+            <div class="logo-preview-box">
+                <div>
+                    <strong style="font-size:0.85rem; color:var(--primary-gray); display:block; margin-bottom:6px;">Logo-Vorschau:</strong>
+                    <img id="cfgLogoPreview" src="" alt="Kein Logo" class="logo-preview-img" style="display:none;">
+                    <span id="cfgNoLogoHint" style="color:#999; font-style:italic;">Kein eigenes Logo geladen.</span>
+                </div>
+                <button type="button" onclick="removeCustomLogo()" class="btn-outline" style="font-size:0.75rem; margin-left:auto;">Logo entfernen</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Datensicherung &amp; Wiederherstellung</h2>
+            <p style="color:#666; font-size:0.9rem;">
+                Sichern Sie Ihre gesamten Einträge als Datei auf Ihrem PC/Server oder spielen Sie eine frühere Sicherung wieder ein:
+            </p>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                <button type="button" onclick="exportData()" class="btn-outline">💾 Sicherungsdatei herunterladen (.json)</button>
+                <button type="button" onclick="triggerImport()" class="btn-outline" style="background:#f0f3f6;">📂 Sicherung einspielen (Wiederherstellen)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FÜR VERTRETER ZUORDNUNG -->
+<div id="addVertreterModal" class="modal-overlay">
+    <div class="modal-dialog" style="max-width: 560px;">
+        <div class="modal-header">
+            <h3 id="modalVertreterTitle">Vertreter zu Zeitblock zuordnen</h3>
+            <button onclick="closeAddVertreterModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="modal-body" style="background:#ffffff; padding:22px;">
+            <input type="hidden" id="modalEntryId" value="">
+            <div class="info-hint" id="modalBlockInfo" style="margin-bottom:18px; font-weight:600;">Zeitblock</div>
+            <div class="form-group">
+                <label id="modalKollegeLabel">Praxis / Kolleg:in auswählen *</label>
+                <select id="modalKollegeSelect" required></select>
+            </div>
+            <div class="form-group">
+                <label>Konkreter Vertretungszeitraum dieser Praxis:</label>
+                <div class="date-range">
+                    <input type="date" id="modalVertreterStart" required>
+                    <span>bis</span>
+                    <input type="date" id="modalVertreterEnd" required>
+                </div>
+                <small style="color:#666; display:block; margin-top:6px;">
+                    💡 Vorbelegt mit dem Gesamtblock. Passen Sie die Daten an, falls der Kollege nur für Teiltage einspringt.
+                </small>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" onclick="closeAddVertreterModal()" class="btn-outline">Abbrechen</button>
+            <button type="button" onclick="saveVertreterToBlock()">➕ Zuordnen</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FÜR ZEITBLOCK BEARBEITEN -->
+<div id="editBlockModal" class="modal-overlay">
+    <div class="modal-dialog" style="max-width: 520px;">
+        <div class="modal-header">
+            <h3>Zeitblock bearbeiten</h3>
+            <button onclick="closeEditBlockModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="modal-body" style="background:#ffffff; padding:22px;">
+            <input type="hidden" id="editBlockId" value="">
+            <div class="form-group">
+                <label>Zeitraum des Blocks (von - bis) *</label>
+                <div class="date-range">
+                    <input type="date" id="editBlockStart" required>
+                    <span>bis</span>
+                    <input type="date" id="editBlockEnd" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Optionale Bezeichnung (z. B. Osterurlaub)</label>
+                <input type="text" id="editBlockTitel" placeholder="z. B. Osterurlaub">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" onclick="closeEditBlockModal()" class="btn-outline">Abbrechen</button>
+            <button type="button" onclick="saveEditedBlock()">💾 Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FÜR DRUCKVORSCHAU & PDF EXPORT -->
+<div id="printModal" class="modal-overlay">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="modalPrintTitle">Druckvorschau / PDF erstellen</h3>
+            <button onclick="closePrintModal()" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="printSheet" class="sheet-preview"></div>
+        </div>
+        <div class="modal-footer">
+            <button onclick="closePrintModal()" class="btn-outline">Schließen</button>
+            <button onclick="triggerPrint()">🖨️ Jetzt drucken / Als PDF speichern</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let myPraxis = JSON.parse(localStorage.getItem('my_praxis_profile_v2')) || {
+        name: "Praxis Rodriguez", praxisform: "Facharzt für Allgemeinmedizin", strasse: "Mühldamm 3", plzOrt: "96450 Coburg", telefon: "09561 - 401 33 88", email: "info@praxisrodriguez.de", logoData: "",
+        aerzte: [{ id: 'a_1', name: "David Rodriguez Alonso", fach: "Facharzt für Allgemeinmedizin" }]
+    };
+
+    let kollegen = [];
+    try {
+        let storedK = localStorage.getItem('rodriguez_kollegen_v3');
+        if (storedK) {
+            kollegen = JSON.parse(storedK) || [];
+        } else {
+            let oldK = localStorage.getItem('rodriguez_kollegen_v2');
+            if (oldK) {
+                let parsedOld = JSON.parse(oldK) || [];
+                kollegen = parsedOld.map(k => ({
+                    id: k.id,
+                    praxisname: k.praxisname || k.name || '',
+                    arztname: k.arztname || '',
+                    name: (k.praxisname || k.name || '') + (k.arztname ? ' (' + k.arztname + ')' : ''),
+                    tel: k.tel || '',
+                    adresse: k.adresse || '',
+                    hzv: !!k.hzv
+                }));
+            } else {
+                kollegen = [
+                    { id: 'k_berwanger', praxisname: 'Praxis Dr. Berwanger', arztname: 'Dr. med. Berwanger', tel: '09561 / 92020', adresse: 'Ketschendorfer Str. 2, 96450 Coburg', hzv: true },
+                    { id: 'k_creidmed', praxisname: 'CreidMed Hausarztzentrum', arztname: 'Dr. med. Creid', tel: '09561 / 354900', adresse: 'Creidlitzer Str. 83, 96450 Coburg', hzv: true },
+                    { id: 'k_hoefer', praxisname: 'Praxis Dr. Höfer', arztname: 'Dr. med. Thomas Höfer', tel: '09561 / 75050', adresse: 'Bahnhofstraße 14, 96450 Coburg', hzv: true },
+                    { id: 'k_hoffmann', praxisname: 'Praxis Hoffmann', arztname: 'Dr. Hoffmann', tel: '09561 / 89110', adresse: 'Mohrenstraße 9, 96450 Coburg', hzv: true },
+                    { id: 'k_juchno', praxisname: 'Praxis Juchno', arztname: 'Dr. Juchno', tel: '09561 / 23410', adresse: 'Hindenburgstraße 5, 96450 Coburg', hzv: false },
+                    { id: 'k_kinzinger', praxisname: 'Praxis Kinzinger', arztname: 'Dr. Kinzinger', tel: '09561 / 73120', adresse: 'Heiligkreuzstraße 18, 96450 Coburg', hzv: true },
+                    { id: 'k_loeffler', praxisname: 'Praxis Dr. Löffler', arztname: 'Dr. med. Löffler', tel: '09561 / 42090', adresse: 'Ketschengasse 34, 96450 Coburg', hzv: true },
+                    { id: 'k_winzer', praxisname: 'Praxis Winzer', arztname: 'Dr. Winzer', tel: '09561 / 51100', adresse: 'Rosenauer Str. 25, 96450 Coburg', hzv: false },
+                    { id: 'k_zintl', praxisname: 'Praxis Dr. Zintl', arztname: 'Dr. med. Zintl', tel: '09561 / 63311', adresse: 'Judengasse 28, 96450 Coburg', hzv: true },
+                    { id: 'k_gerhardt', praxisname: 'Praxis Dr. Gerhardt', arztname: 'Dr. Gerhardt', tel: '09561 / 12345', adresse: 'Coburg', hzv: true },
+                    { id: 'k_scheller', praxisname: 'Praxis Dr. Scheller', arztname: 'Dr. Scheller', tel: '09561 / 67890', adresse: 'Coburg', hzv: true }
+                ];
+            }
+        }
+    } catch(e) {
+        console.error("Kollegen init error:", e);
+    }
+
+    let urlaube = [];
+    try {
+        const storedUrlaube = localStorage.getItem('rodriguez_urlaube_v4') || localStorage.getItem('rodriguez_urlaube_v3');
+        if (storedUrlaube !== null) {
+            let rawList = JSON.parse(storedUrlaube) || [];
+            urlaube = rawList.map(u => {
+                if (!u.vertreter) {
+                    u.vertreter = [];
+                    if (u.kollegenIds && Array.isArray(u.kollegenIds)) {
+                        u.kollegenIds.forEach(kid => {
+                            u.vertreter.push({ kollegeId: kid, start: u.start, end: u.end });
+                        });
+                    } else if (u.kollegeId) {
+                        u.vertreter.push({ kollegeId: u.kollegeId, start: u.start, end: u.end });
+                    }
+                }
+                return u;
+            });
+        } else {
+            urlaube = [
+                {
+                    id: 1, type: 'eigen', start: '2027-03-24', end: '2027-03-31', titel: 'Osterurlaub',
+                    vertreter: [
+                        { kollegeId: 'k_hoefer', start: '2027-03-24', end: '2027-03-31' },
+                        { kollegeId: 'k_scheller', start: '2027-03-24', end: '2027-03-25' }
+                    ]
+                },
+                { id: 2, type: 'eigen', start: '2027-05-07', end: '2027-05-07', titel: '', vertreter: [] },
+                { id: 3, type: 'eigen', start: '2027-05-17', end: '2027-05-28', titel: 'Pfingsten', vertreter: [] },
+                { id: 4, type: 'eigen', start: '2027-06-28', end: '2027-06-30', titel: '', vertreter: [] },
+                { id: 5, type: 'eigen', start: '2027-07-21', end: '2027-07-21', titel: '', vertreter: [] },
+                { id: 6, type: 'eigen', start: '2027-08-09', end: '2027-08-23', titel: 'Sommerurlaub', vertreter: [] },
+                { id: 7, type: 'eigen', start: '2027-09-09', end: '2027-09-09', titel: '', vertreter: [] },
+                { id: 8, type: 'eigen', start: '2027-09-27', end: '2027-09-30', titel: '', vertreter: [] },
+                { id: 9, type: 'eigen', start: '2027-10-11', end: '2027-10-11', titel: '', vertreter: [] },
+                { id: 10, type: 'eigen', start: '2027-12-20', end: '2027-12-23', titel: 'Weihnachten', vertreter: [] },
+                {
+                    id: 11, type: 'fremd', start: '2027-06-01', end: '2027-06-05', titel: 'Vertretungswoche',
+                    vertreter: [
+                        { kollegeId: 'k_creidmed', start: '2027-06-01', end: '2027-06-05' },
+                        { kollegeId: 'k_scheller', start: '2027-06-01', end: '2027-06-02' }
+                    ]
+                }
+            ];
+            saveData();
+        }
+    } catch(e) {
+        console.error("Initialisierungsfehler:", e);
+    }
+
+    let defaultText = `Sehr geehrte Patientinnen und Patienten,\nunsere Praxis bleibt im unten genannten Zeitraum wegen Urlaubs geschlossen. In dringenden medizinischen Fällen werden Sie freundlicherweise durch folgende Partnerpraxen vertreten:`;
+    let customAushangText = localStorage.getItem('rodriguez_aushang_text') || defaultText;
+
+    let defaultHzvPatientenHinweis = "✓ Patienten im Hausarztprogramm (HZV) werden hier vollwertig im HZV vertreten.";
+    let customHzvPatientenHinweis = localStorage.getItem('rodriguez_hzv_patient_hinweis') || defaultHzvPatientenHinweis;
+
+    let defaultHzvMfaHinweis = "Diese Praxis betreut HZV-Patienten. Bei Vertretung HZV-Vertretungsschein / Kennziffer im PVS verwenden!";
+    let customHzvMfaHinweis = localStorage.getItem('rodriguez_hzv_mfa_hinweis') || defaultHzvMfaHinweis;
+
+    let defaultAnfrageText = `wir würden uns sehr freuen, die Urlaubsvertretung unserer Praxis wieder in kollegialer Gegenseitigkeit mit Ihnen fortzuführen.\nHöflich teilen wir Ihnen unsere eigenen Urlaubswünsche mit und bitten um Rückmeldung, an welchen Tagen Sie uns vertreten möchten:`;
+    let customAnfrageText = localStorage.getItem('rodriguez_anfrage_text') || defaultAnfrageText;
+
+    let defaultZusageText = `vielen Dank für die kollegiale Anfrage zur Urlaubsvertretung.\nGerne teilen wir Ihnen mit, dass wir die Vertretung für Ihre Praxis an folgenden Tagen verbindlich übernehmen:`;
+    let customZusageText = localStorage.getItem('rodriguez_zusage_text') || defaultZusageText;
+
+    window.onload = () => {
+        const savedYear = localStorage.getItem('rodriguez_selected_year');
+        if (savedYear) {
+            const yearSelect = document.getElementById('displayYear');
+            ensureYearOption(savedYear);
+            yearSelect.value = savedYear;
+        }
+
+        applyPraxisProfileUI();
+        populateProfileForm();
+        renderAerzteTable();
+        document.getElementById('customAushangText').value = customAushangText;
+        document.getElementById('customHzvPatientenHinweis').value = customHzvPatientenHinweis;
+        document.getElementById('customHzvMfaHinweis').value = customHzvMfaHinweis;
+        document.getElementById('customAnfrageText').value = customAnfrageText;
+        document.getElementById('customZusageText').value = customZusageText;
+        renderKollegenTable();
+        renderTables();
+    };
+
+    function changeYear(val) {
+        localStorage.setItem('rodriguez_selected_year', val);
+        renderTables();
+    }
+
+    function ensureYearOption(yearStr) {
+        const sel = document.getElementById('displayYear');
+        let exists = false;
+        for (let i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === yearStr) { exists = true; break; }
+        }
+        if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = yearStr;
+            opt.innerText = yearStr;
+            sel.appendChild(opt);
+        }
+    }
+
+    function switchTab(event, tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        
+        if (event && event.currentTarget) {
+            event.currentTarget.classList.add('active');
+        } else {
+            const tabMap = { 'uebersicht': 0, 'erfassen': 1, 'stammdaten': 2, 'praxisprofil': 3 };
+            const tabs = document.querySelectorAll('.tab');
+            if (tabs && tabs[tabMap[tabId]]) {
+                tabs[tabMap[tabId]].classList.add('active');
+            }
+        }
+        
+        const targetContent = document.getElementById(tabId);
+        if (targetContent) {
+            targetContent.classList.add('active');
+        }
+        
+        if (tabId === 'uebersicht') renderTables();
+        if (tabId === 'stammdaten') renderKollegenTable();
+        if (tabId === 'praxisprofil') { populateProfileForm(); renderAerzteTable(); }
+    }
+
+    function applyPraxisProfileUI() {
+        document.title = (myPraxis.name || "Praxis") + " - Planer";
+        document.getElementById('headerPraxisName').innerText = myPraxis.name || "Urlaubsplaner";
+        document.getElementById('headerPraxisForm').innerText = myPraxis.praxisform || "";
+        const aerzteSub = document.getElementById('headerAerzteSubline');
+        if (myPraxis.aerzte && myPraxis.aerzte.length > 0) {
+            aerzteSub.innerText = myPraxis.aerzte.map(a => a.name + (a.fach ? ` (${a.fach})` : '')).join(' • ');
+            aerzteSub.style.display = 'block';
+        } else { aerzteSub.style.display = 'none'; }
+
+        const headerImg = document.getElementById('headerLogoImg');
+        const fallbackBox = document.getElementById('headerLogoFallback');
+        if (myPraxis.logoData) {
+            headerImg.src = myPraxis.logoData; headerImg.style.display = 'block'; fallbackBox.style.display = 'none';
+        } else { headerImg.src = "Rodriguez-Praxis-Logo.png"; }
+    }
+
+    function handleHeaderLogoError(img) {
+        if (!myPraxis.logoData) {
+            if (!img.triedJpg) { img.triedJpg = true; img.src = 'Rodriguez-Praxis-Logo.jpg'; }
+            else if (!img.triedLogo) { img.triedLogo = true; img.src = 'logo.png'; }
+            else { img.style.display = 'none'; const fb = document.getElementById('headerLogoFallback'); fb.innerText = (myPraxis.name ? myPraxis.name.charAt(0).toUpperCase() : 'P'); fb.style.display = 'flex'; }
+        } else { img.style.display = 'none'; document.getElementById('headerLogoFallback').style.display = 'flex'; }
+    }
+
+    function populateProfileForm() {
+        document.getElementById('cfgPraxisName').value = myPraxis.name || '';
+        document.getElementById('cfgPraxisForm').value = myPraxis.praxisform || '';
+        document.getElementById('cfgTelefon').value = myPraxis.telefon || '';
+        document.getElementById('cfgStrasse').value = myPraxis.strasse || '';
+        document.getElementById('cfgPlzOrt').value = myPraxis.plzOrt || '';
+        document.getElementById('cfgEmail').value = myPraxis.email || '';
+        const previewImg = document.getElementById('cfgLogoPreview');
+        const noLogoHint = document.getElementById('cfgNoLogoHint');
+        if (myPraxis.logoData) { previewImg.src = myPraxis.logoData; previewImg.style.display = 'block'; noLogoHint.style.display = 'none'; }
+        else { previewImg.style.display = 'none'; noLogoHint.style.display = 'inline'; }
+    }
+
+    function savePraxisProfile() {
+        myPraxis.name = document.getElementById('cfgPraxisName').value.trim();
+        myPraxis.praxisform = document.getElementById('cfgPraxisForm').value.trim();
+        myPraxis.telefon = document.getElementById('cfgTelefon').value.trim();
+        myPraxis.strasse = document.getElementById('cfgStrasse').value.trim();
+        myPraxis.plzOrt = document.getElementById('cfgPlzOrt').value.trim();
+        myPraxis.email = document.getElementById('cfgEmail').value.trim();
+        saveData(); applyPraxisProfileUI(); renderTables(); alert('Basisdaten gespeichert!');
+    }
+
+    function renderAerzteTable() {
+        const tbody = document.getElementById('tbodyAerzteList'); tbody.innerHTML = '';
+        if (!myPraxis.aerzte || myPraxis.aerzte.length === 0) { tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:16px; color:#888;">Noch keine Ärztinnen/Ärzte hinterlegt.</td></tr>`; return; }
+        myPraxis.aerzte.forEach(a => {
+            tbody.innerHTML += `<tr><td style="font-weight:600;">${a.name}</td><td style="color:#555;">${a.fach || '–'}</td><td style="text-align:right;"><button onclick="editArzt('${a.id}')" class="btn-outline btn-small">Bearbeiten</button> <button onclick="removeArzt('${a.id}')" class="btn-danger">Löschen</button></td></tr>`;
+        });
+    }
+
+    function saveArzt() {
+        const idInput = document.getElementById('arztEditId').value;
+        const name = document.getElementById('arztName').value.trim();
+        const fach = document.getElementById('arztFach').value.trim();
+        if (!name) return;
+        if (idInput) { const item = myPraxis.aerzte.find(a => a.id === idInput); if (item) { item.name = name; item.fach = fach; } }
+        else { myPraxis.aerzte.push({ id: 'a_' + Date.now(), name, fach }); }
+        saveData(); cancelEditArzt(); renderAerzteTable(); applyPraxisProfileUI();
+    }
+    function editArzt(id) {
+        const item = myPraxis.aerzte.find(a => a.id === id); if (!item) return;
+        document.getElementById('arztEditId').value = item.id; document.getElementById('arztName').value = item.name; document.getElementById('arztFach').value = item.fach || '';
+        document.getElementById('aerzteFormTitle').innerText = 'Ärztin / Arzt bearbeiten'; document.getElementById('btnSaveArzt').innerText = 'Änderung speichern'; document.getElementById('btnCancelArztEdit').style.display = 'inline-block';
+    }
+    function cancelEditArzt() {
+        document.getElementById('arztEditId').value = ''; document.getElementById('arztName').value = ''; document.getElementById('arztFach').value = '';
+        document.getElementById('aerzteFormTitle').innerText = 'Ärztin / Arzt hinzufügen'; document.getElementById('btnSaveArzt').innerText = '➕ Arzt eintragen'; document.getElementById('btnCancelArztEdit').style.display = 'none';
+    }
+    function removeArzt(id) { if (confirm('Wirklich entfernen?')) { myPraxis.aerzte = myPraxis.aerzte.filter(a => a.id !== id); saveData(); renderAerzteTable(); applyPraxisProfileUI(); } }
+
+    function getKollegePraxisName(k) {
+        if (!k) return '';
+        return k.praxisname || k.name || 'Unbekannte Praxis';
+    }
+
+    function getKollegeArztName(k) {
+        if (!k) return '';
+        return k.arztname || '';
+    }
+
+    function getKollegeFullName(k) {
+        if (!k) return '';
+        const p = getKollegePraxisName(k);
+        const a = getKollegeArztName(k);
+        if (p && a) return `${p} (${a})`;
+        return p || a;
+    }
+
+    function renderKollegenTable() {
+        const tbody = document.getElementById('tbodyKollegenList'); tbody.innerHTML = '';
+        const selectedYear = document.getElementById('displayYear').value;
+        let sorted = [...kollegen].sort((a,b) => getKollegePraxisName(a).localeCompare(getKollegePraxisName(b)));
+        sorted.forEach(k => {
+            const pName = getKollegePraxisName(k);
+            const aName = k.arztname ? k.arztname : '<span style="color:#999; font-style:italic;">–</span>';
+            const hzvTag = k.hzv ? '<span class="badge-hzv">HZV-Praxis</span>' : '<span style="color:#999; font-size:0.8rem;">– Kein HZV –</span>';
+            
+            let countCovered = 0;
+            urlaube.filter(u => u.type === 'fremd' && u.start.startsWith(selectedYear)).forEach(u => {
+                if (u.vertreter) {
+                    countCovered += u.vertreter.filter(v => v.kollegeId === k.id).length;
+                }
+            });
+
+            const btnZusage = countCovered > 0 
+                ? `<button onclick="openKollegeZusageModal('${k.id}')" class="btn-print btn-small" style="font-weight:bold; color:var(--info-color); border-color:var(--info-color);" title="${countCovered} Vertretungszeitraum/-räume vorhanden">✉️ Antwort-Brief (${countCovered})</button>`
+                : `<button onclick="openKollegeZusageModal('${k.id}')" class="btn-outline btn-small" style="color:#777;" title="Keine Vertretungszeiträume eingetragen">✉️ Antwort-Brief</button>`;
+
+            tbody.innerHTML += `<tr>
+                <td style="font-weight:600; color:#222;">${pName}</td>
+                <td style="color:#444;">${aName}</td>
+                <td>${hzvTag}</td>
+                <td>📞 ${k.tel || '–'}</td>
+                <td>📍 ${k.adresse || '–'}</td>
+                <td style="text-align:right; white-space:nowrap;">
+                    ${btnZusage}
+                    <button onclick="editKollege('${k.id}')" class="btn-outline btn-small">Bearbeiten</button>
+                    <button onclick="removeKollege('${k.id}')" class="btn-danger btn-small">Löschen</button>
+                </td>
+            </tr>`; 
+        });
+    }
+
+    function saveKollege() {
+        const idInput = document.getElementById('kollegeEditId').value;
+        const praxisname = document.getElementById('kPraxisName').value.trim();
+        const arztname = document.getElementById('kArztName').value.trim();
+        const tel = document.getElementById('kTel').value.trim();
+        const adresse = document.getElementById('kAdresse').value.trim();
+        const hzv = document.getElementById('kHzv').checked;
+
+        if (!praxisname && !arztname) {
+            alert('Bitte mindestens einen Praxisnamen oder Arztnamen angeben!');
+            return;
+        }
+
+        const safePraxisname = praxisname || arztname;
+
+        if (idInput) {
+            const item = kollegen.find(k => k.id === idInput);
+            if (item) {
+                item.praxisname = safePraxisname;
+                item.arztname = arztname;
+                item.name = safePraxisname + (arztname ? ' (' + arztname + ')' : '');
+                item.tel = tel;
+                item.adresse = adresse;
+                item.hzv = hzv;
+            }
+        } else {
+            kollegen.push({
+                id: 'k_' + Date.now(),
+                praxisname: safePraxisname,
+                arztname: arztname,
+                name: safePraxisname + (arztname ? ' (' + arztname + ')' : ''),
+                tel,
+                adresse,
+                hzv
+            });
+        }
+        saveData(); cancelEditKollege(); renderKollegenTable(); renderTables();
+    }
+
+    function editKollege(id) {
+        const item = kollegen.find(k => k.id === id); if (!item) return;
+        document.getElementById('kollegeEditId').value = item.id;
+        document.getElementById('kPraxisName').value = item.praxisname || item.name || '';
+        document.getElementById('kArztName').value = item.arztname || '';
+        document.getElementById('kTel').value = item.tel || '';
+        document.getElementById('kAdresse').value = item.adresse || '';
+        document.getElementById('kHzv').checked = !!item.hzv;
+        document.getElementById('stammdatenFormTitle').innerText = 'Praxis / Kolleg:in bearbeiten';
+        document.getElementById('btnSaveKollege').innerText = 'Änderungen übernehmen';
+        document.getElementById('btnCancelEdit').style.display = 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEditKollege() {
+        document.getElementById('kollegeEditId').value = '';
+        document.getElementById('kPraxisName').value = '';
+        document.getElementById('kArztName').value = '';
+        document.getElementById('kTel').value = '';
+        document.getElementById('kAdresse').value = '';
+        document.getElementById('kHzv').checked = false;
+        document.getElementById('stammdatenFormTitle').innerText = 'Kolleg:in / Praxis hinzufügen';
+        document.getElementById('btnSaveKollege').innerText = 'Kolleg:in speichern';
+        document.getElementById('btnCancelEdit').style.display = 'none';
+    }
+
+    function removeKollege(id) { if (confirm('Wirklich löschen?')) { kollegen = kollegen.filter(k => k.id !== id); saveData(); renderKollegenTable(); renderTables(); } }
+
+    function getKollege(id) { return kollegen.find(k => k.id === id) || null; }
+
+    function calculateCoverageStatus(blockStart, blockEnd, vertreterList) {
+        if (!vertreterList || vertreterList.length === 0) return 'offen';
+        
+        let startD = new Date(blockStart);
+        let endD = new Date(blockEnd);
+        let totalDays = 0;
+        let coveredDays = 0;
+        
+        let curr = new Date(startD);
+        while (curr <= endD) {
+            totalDays++;
+            let dStr = curr.toISOString().split('T')[0];
+            let isCovered = vertreterList.some(v => v.start <= dStr && dStr <= v.end);
+            if (isCovered) coveredDays++;
+            curr.setDate(curr.getDate() + 1);
+        }
+        
+        if (coveredDays >= totalDays) return 'gedeckt';
+        if (coveredDays > 0) return 'teilweise';
+        return 'offen';
+    }
+
+    function renderTables() {
+        const tbodyEigen = document.getElementById('tableEigenerUrlaub');
+        const tbodyFremd = document.getElementById('tableFremdVertretung');
+        const selectedYear = document.getElementById('displayYear').value;
+
+        tbodyEigen.innerHTML = ''; tbodyFremd.innerHTML = '';
+
+        let list = urlaube.filter(u => u.start.startsWith(selectedYear)).sort((a,b) => new Date(a.start) - new Date(b.start));
+
+        list.forEach(u => {
+            const startFmt = formatDate(u.start);
+            const endFmt = formatDate(u.end);
+            const dateStr = startFmt === endFmt ? startFmt : `${startFmt} – ${endFmt}`;
+            const titelHtml = u.titel ? `<div style="font-size:0.85rem; color:var(--dark-gold); font-weight:600; margin-top:2px;">${u.titel}</div>` : '';
+            
+            let vertreterCardsHtml = '';
+            if (u.vertreter && u.vertreter.length > 0) {
+                u.vertreter.forEach((v, idx) => {
+                    const k = getKollege(v.kollegeId);
+                    if (k) {
+                        const pName = getKollegePraxisName(k);
+                        const aNameHtml = k.arztname ? `<div style="font-size:0.82rem; color:#555;">${k.arztname}</div>` : '';
+                        const hzvBadge = k.hzv ? '<span class="badge-hzv">HZV-Praxis</span>' : '';
+                        const isFullPeriod = (v.start === u.start && v.end === u.end);
+                        const vStartFmt = formatDate(v.start);
+                        const vEndFmt = formatDate(v.end);
+                        const vDateStr = vStartFmt === vEndFmt ? vStartFmt : `${vStartFmt} – ${vEndFmt}`;
+                        const timeLabel = isFullPeriod 
+                            ? `📅 ${vDateStr} <span style="color:#27ae60; font-weight:bold;">(gesamter Zeitraum)</span>`
+                            : `📅 ${vDateStr} <span style="color:var(--dark-gold); font-weight:bold;">(Teilzeitraum)</span>`;
+
+                        vertreterCardsHtml += `
+                            <div class="vertreter-subcard ${isFullPeriod ? '' : 'is-partial'}">
+                                <div class="vertreter-subcard-info">
+                                    <div class="vertreter-subcard-name">
+                                        <span>${pName}</span>
+                                        ${hzvBadge}
+                                    </div>
+                                    ${aNameHtml}
+                                    <div class="vertreter-subcard-dates">${timeLabel}</div>
+                                </div>
+                                <button class="btn-del-vertreter" onclick="removeVertreterFromBlock(${u.id}, ${idx})" title="Diesen Vertreter aus dem Block entfernen">&times;</button>
+                            </div>
+                        `;
+                    }
+                });
+            } else {
+                vertreterCardsHtml = `<div style="color:#999; font-size:0.88rem; font-style:italic; padding:4px 0;">Noch keine Vertretung zugeordnet</div>`;
+            }
+
+            const addVertreterBtn = `
+                <button class="btn-add-vertreter-trigger" onclick="openAddVertreterModal(${u.id}, '${u.type}')">
+                    ➕ Vertreter mit Zeitraum hinzufügen
+                </button>
+            `;
+
+            const coverage = calculateCoverageStatus(u.start, u.end, u.vertreter);
+            let statusBadge = '';
+            if (coverage === 'gedeckt') {
+                statusBadge = `<span class="badge badge-covered">Gedeckt</span>`;
+            } else if (coverage === 'teilweise') {
+                statusBadge = `<span class="badge badge-partial">Teilweise</span>`;
+            } else {
+                statusBadge = `<span class="badge badge-open">Offen</span>`;
+            }
+
+            if (u.type === 'eigen') {
+                tbodyEigen.innerHTML += `
+                    <tr>
+                        <td>
+                            <div style="font-weight:600; color:var(--primary-gray); font-size:1.02rem;">${dateStr}</div>
+                            ${titelHtml}
+                        </td>
+                        <td>${statusBadge}</td>
+                        <td>
+                            <div class="vertreter-block-wrap">
+                                ${vertreterCardsHtml}
+                                ${addVertreterBtn}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="action-cell">
+                                <button class="btn-print" onclick="openPatientAushangModal(${u.id})" title="Aushang für gesamten Block generieren">📄 Aushang / PDF</button>
+                                <button class="btn-outline btn-small" onclick="openEditBlockModal(${u.id})" title="Zeitblock-Daten anpassen">✏️ Bearbeiten</button>
+                                <button class="btn-danger btn-small" onclick="deleteEintrag(${u.id})">Löschen</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            } else if (u.type === 'fremd') {
+                const supportBadge = `<span class="badge badge-support">Wir vertreten</span>`;
+                tbodyFremd.innerHTML += `
+                    <tr>
+                        <td>
+                            <div style="font-weight:600; color:var(--primary-gray); font-size:1.02rem;">${dateStr}</div>
+                            ${titelHtml}
+                        </td>
+                        <td>${supportBadge}</td>
+                        <td>
+                            <div class="vertreter-block-wrap">
+                                ${vertreterCardsHtml}
+                                ${addVertreterBtn}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="action-cell">
+                                <button class="btn-print" onclick="openSingleMfaModal(${u.id})" title="MFA Dienstzettel für gesamten Block">📋 MFA-Zettel</button>
+                                <button class="btn-outline btn-small" onclick="openEditBlockModal(${u.id})">✏️ Bearbeiten</button>
+                                <button class="btn-danger btn-small" onclick="deleteEintrag(${u.id})">Löschen</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+
+        if (tbodyEigen.innerHTML === '') tbodyEigen.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:24px; color:#888;">Keine Urlaubs-Zeitblöcke für ${selectedYear} eingetragen.</td></tr>`;
+        if (tbodyFremd.innerHTML === '') tbodyFremd.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:24px; color:#888;">Keine Vertretungs-Zeitblöcke für ${selectedYear} eingetragen.</td></tr>`;
+        
+        if (document.getElementById('stammdaten').classList.contains('active')) {
+            renderKollegenTable();
+        }
+    }
+
+    function addEigen() {
+        const start = document.getElementById('eigenStart').value;
+        const end = document.getElementById('eigenEnd').value;
+        const titel = document.getElementById('eigenTitel').value.trim();
+
+        if (!start || !end) { alert('Bitte Start- und Enddatum für den Zeitblock wählen!'); return; }
+        if (new Date(start) > new Date(end)) { alert('Das Startdatum muss vor dem Enddatum liegen!'); return; }
+
+        urlaube.push({ id: Date.now(), type: 'eigen', start, end, titel, vertreter: [] });
+        saveData();
+        
+        document.getElementById('formEigen').reset();
+        const year = start.split('-')[0];
+        ensureYearOption(year);
+        document.getElementById('displayYear').value = year;
+        changeYear(year);
+        switchTab(null, 'uebersicht');
+    }
+
+    function addFremd() {
+        const start = document.getElementById('fremdStart').value;
+        const end = document.getElementById('fremdEnd').value;
+        const titel = document.getElementById('fremdTitel').value.trim();
+
+        if (!start || !end) { alert('Bitte Start- und Enddatum für den Vertretungs-Zeitblock wählen!'); return; }
+        if (new Date(start) > new Date(end)) { alert('Das Startdatum muss vor dem Enddatum liegen!'); return; }
+
+        urlaube.push({ id: Date.now(), type: 'fremd', start, end, titel, vertreter: [] });
+        saveData();
+
+        document.getElementById('formFremd').reset();
+        const year = start.split('-')[0];
+        ensureYearOption(year);
+        document.getElementById('displayYear').value = year;
+        changeYear(year);
+        switchTab(null, 'uebersicht');
+    }
+
+    function openAddVertreterModal(blockId, type) {
+        const item = urlaube.find(u => u.id === blockId);
+        if (!item) return;
+
+        document.getElementById('modalEntryId').value = blockId;
+        
+        const startFmt = formatDate(item.start);
+        const endFmt = formatDate(item.end);
+        const blockName = item.titel ? ` (${item.titel})` : '';
+        document.getElementById('modalBlockInfo').innerHTML = `Zeitblock: <strong>${startFmt} – ${endFmt}</strong>${blockName}`;
+
+        if (type === 'eigen') {
+            document.getElementById('modalVertreterTitle').innerText = 'Vertreter zu Urlaubs-Zeitblock hinzufügen';
+            document.getElementById('modalKollegeLabel').innerText = 'Welche Praxis übernimmt Vertretung? *';
+        } else {
+            document.getElementById('modalVertreterTitle').innerText = 'Vertretene Praxis zuordnen';
+            document.getElementById('modalKollegeLabel').innerText = 'Welche Praxis wird vertreten? *';
+        }
+
+        const sel = document.getElementById('modalKollegeSelect');
+        sel.innerHTML = '<option value="">-- Bitte Praxis auswählen --</option>';
+        [...kollegen].sort((a,b) => getKollegePraxisName(a).localeCompare(getKollegePraxisName(b))).forEach(k => {
+            const hzvSuffix = k.hzv ? ' (HZV-Praxis)' : '';
+            const arztSuffix = k.arztname ? ` – ${k.arztname}` : '';
+            sel.innerHTML += `<option value="${k.id}">${getKollegePraxisName(k)}${arztSuffix}${hzvSuffix}</option>`;
+        });
+
+        document.getElementById('modalVertreterStart').value = item.start;
+        document.getElementById('modalVertreterEnd').value = item.end;
+        
+        document.getElementById('addVertreterModal').classList.add('active');
+    }
+
+    function closeAddVertreterModal() {
+        document.getElementById('addVertreterModal').classList.remove('active');
+    }
+
+    function saveVertreterToBlock() {
+        const blockId = parseInt(document.getElementById('modalEntryId').value);
+        const kollegeId = document.getElementById('modalKollegeSelect').value;
+        const start = document.getElementById('modalVertreterStart').value;
+        const end = document.getElementById('modalVertreterEnd').value;
+
+        if (!kollegeId) { alert('Bitte eine Praxis auswählen!'); return; }
+        if (!start || !end) { alert('Bitte Start- und Enddatum für die Vertretung wählen!'); return; }
+        if (new Date(start) > new Date(end)) { alert('Das Startdatum der Vertretung muss vor dem Enddatum liegen!'); return; }
+
+        const item = urlaube.find(u => u.id === blockId);
+        if (item) {
+            if (!item.vertreter) item.vertreter = [];
+            item.vertreter.push({ kollegeId, start, end });
+            saveData();
+            closeAddVertreterModal();
+            renderTables();
+        }
+    }
+
+    function removeVertreterFromBlock(blockId, vIdx) {
+        const item = urlaube.find(u => u.id === blockId);
+        if (item && item.vertreter && item.vertreter[vIdx] !== undefined) {
+            item.vertreter.splice(vIdx, 1);
+            saveData();
+            renderTables();
+        }
+    }
+
+    function openEditBlockModal(blockId) {
+        const item = urlaube.find(u => u.id === blockId);
+        if (!item) return;
+
+        document.getElementById('editBlockId').value = blockId;
+        document.getElementById('editBlockStart').value = item.start;
+        document.getElementById('editBlockEnd').value = item.end;
+        document.getElementById('editBlockTitel').value = item.titel || '';
+
+        document.getElementById('editBlockModal').classList.add('active');
+    }
+
+    function closeEditBlockModal() {
+        document.getElementById('editBlockModal').classList.remove('active');
+    }
+
+    function saveEditedBlock() {
+        const blockId = parseInt(document.getElementById('editBlockId').value);
+        const start = document.getElementById('editBlockStart').value;
+        const end = document.getElementById('editBlockEnd').value;
+        const titel = document.getElementById('editBlockTitel').value.trim();
+
+        if (!start || !end) { alert('Bitte Start- und Enddatum wählen!'); return; }
+        if (new Date(start) > new Date(end)) { alert('Das Startdatum muss vor dem Enddatum liegen!'); return; }
+
+        const item = urlaube.find(u => u.id === blockId);
+        if (item) {
+            item.start = start;
+            item.end = end;
+            item.titel = titel;
+            saveData();
+            closeEditBlockModal();
+            renderTables();
+        }
+    }
+
+    function deleteEintrag(id) {
+        if (confirm('Diesen gesamten Zeitblock und alle zugeordneten Vertreter wirklich entfernen?')) {
+            urlaube = urlaube.filter(u => u.id !== id);
+            saveData();
+            renderTables();
+        }
+    }
+
+    // --- DRUCK-VORLAGEN ---
+    function getHeaderHtml(isBw = false) {
+        let logoHtml = '';
+        const imgClass = isBw ? 'sheet-logo-img logo-bw' : 'sheet-logo-img';
+        if (myPraxis.logoData) {
+            logoHtml = `<img src="${myPraxis.logoData}" alt="${myPraxis.name}" class="${imgClass}">`;
+        } else {
+            logoHtml = `<img src="Rodriguez-Praxis-Logo.png" onerror="this.onerror=null; this.src='Rodriguez-Praxis-Logo.jpg';" alt="${myPraxis.name}" class="${imgClass}">`;
+        }
+
+        let aerzteBlock = '';
+        if (myPraxis.aerzte && myPraxis.aerzte.length > 0) {
+            aerzteBlock = myPraxis.aerzte.map(a => `<strong>${a.name}</strong>${a.fach ? '<br><span style="font-size:0.82em; color:#333;">' + a.fach + '</span>' : ''}`).join('<br>');
+        }
+
+        return `
+            <div class="sheet-header">
+                <div class="sheet-logo-area">${logoHtml}
+                    <div>
+                        <div style="font-size:1.35rem; font-weight:bold; text-transform:uppercase; letter-spacing:1px; color:#000;">${myPraxis.name || 'Praxis'}</div>
+                        <div style="font-size:0.85rem; font-weight:bold; color:#333;">${myPraxis.praxisform || ''}</div>
+                    </div>
+                </div>
+                <div class="sheet-praxis-data">
+                    ${aerzteBlock ? aerzteBlock + '<br>' : ''}
+                    ${myPraxis.strasse ? myPraxis.strasse + '<br>' : ''}
+                    ${myPraxis.plzOrt ? myPraxis.plzOrt + '<br>' : ''}
+                    ${myPraxis.telefon ? 'Tel.: ' + myPraxis.telefon + '<br>' : ''}
+                    ${myPraxis.email ? myPraxis.email : ''}
+                </div>
+            </div>`;
+    }
+
+    // 1. ALLGEMEINE URLAUBSANFRAGE AN KOLLEGEN
+    function openGeneralAnfrageModal() {
+        const selectedYear = document.getElementById('displayYear').value;
+        const ownUrlaube = urlaube.filter(u => u.type === 'eigen' && u.start.startsWith(selectedYear))
+                                  .sort((a,b) => new Date(a.start) - new Date(b.start));
+
+        if (ownUrlaube.length === 0) {
+            alert('Keine Urlaubs-Zeitblöcke für das Jahr ' + selectedYear + ' eingetragen!');
+            return;
+        }
+
+        let datesListHtml = '';
+        ownUrlaube.forEach(u => {
+            const startFmt = formatDate(u.start);
+            const endFmt = formatDate(u.end);
+            const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
+            const titelStr = u.titel ? ` (${u.titel})` : '';
+            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#111;">${dateStr}${titelStr}</li>`;
+        });
+
+        const formattedText = (customAnfrageText || defaultAnfrageText).split('\n').join('<br>');
+        const todayStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+        const aerzteNamen = (myPraxis.aerzte && myPraxis.aerzte.length > 0)
+            ? myPraxis.aerzte.map(a => a.name).join(', ')
+            : (myPraxis.name || 'Praxisteam');
+
+        const content = `
+            ${getHeaderHtml(false)}
+            
+            <div class="letter-recipient-box">
+                <strong>An die ärztlichen Kolleginnen und Kollegen</strong><br>
+                sowie die Praxisteams im Vertretungsring
+            </div>
+
+            <div class="letter-meta">Datum: ${todayStr}</div>
+
+            <div class="letter-subject">Betreff: Urlaubsvertretung ${selectedYear}</div>
+
+            <div style="font-size:1.02rem; line-height:1.6; margin-bottom:16px;">
+                Sehr geehrte Kolleginnen und Kollegen,<br>
+                sehr geehrte Praxisteams,<br><br>
+                ${formattedText}
+            </div>
+
+            <div class="letter-dates-list">
+                <ul style="margin:0; padding-left:22px;">
+                    ${datesListHtml}
+                </ul>
+            </div>
+
+            <div style="font-size:1.02rem; line-height:1.6; margin-top:20px;">
+                Sollten Fragen aufkommen oder Abstimmungen nötig sein, können Sie uns jederzeit gerne unter <strong>${myPraxis.telefon || 'unserer Praxisnummer'}</strong> kontaktieren.<br><br>
+                Vielen Dank im Voraus für die kollegiale Zusammenarbeit und freundliche Grüße,<br><br>
+                <strong>${aerzteNamen}</strong><br>
+                <span style="font-size:0.9rem; color:#555;">und das Team der ${myPraxis.name || 'Praxis'}</span>
+            </div>
+        `;
+
+        document.getElementById('modalPrintTitle').innerText = `Allgemeine Urlaubsanfrage ${selectedYear} (PDF / Ausdruck)`;
+        document.getElementById('printSheet').innerHTML = content;
+        document.getElementById('printModal').classList.add('active');
+    }
+
+    // 2. INDIVIDUELLES ANTWORT- / ZUSAGE-SCHREIBEN AN EINEN SPEZIELLEN KOLLEGEN
+    function openKollegeZusageModal(kollegeId) {
+        const k = getKollege(kollegeId);
+        if (!k) return;
+
+        const pName = getKollegePraxisName(k);
+        const aName = getKollegeArztName(k);
+        const selectedYear = document.getElementById('displayYear').value;
+        
+        let coveredDates = [];
+        urlaube.filter(u => u.type === 'fremd' && u.start.startsWith(selectedYear)).forEach(u => {
+            if (u.vertreter) {
+                u.vertreter.filter(v => v.kollegeId === kollegeId).forEach(v => {
+                    coveredDates.push({ start: v.start, end: v.end });
+                });
+            }
+        });
+
+        if (coveredDates.length === 0) {
+            alert(`Hinweis: Für ${pName} sind im Jahr ${selectedYear} noch keine Vertretungsübernahmen eingetragen.\n\nSie können Vertretungen unter Reiter "1. Übersicht" oder "2. Vertretungen" eintragen.`);
+            return;
+        }
+
+        coveredDates.sort((a,b) => new Date(a.start) - new Date(b.start));
+
+        let datesListHtml = '';
+        coveredDates.forEach(d => {
+            const startFmt = formatDate(d.start);
+            const endFmt = formatDate(d.end);
+            const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
+            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#111;">${dateStr}</li>`;
+        });
+
+        const formattedText = (customZusageText || defaultZusageText).split('\n').join('<br>');
+        const todayStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+        const aerzteNamen = (myPraxis.aerzte && myPraxis.aerzte.length > 0)
+            ? myPraxis.aerzte.map(a => a.name).join(', ')
+            : (myPraxis.name || 'Praxisteam');
+
+        const salutationDoctor = aName 
+            ? `Sehr geehrte(r) Frau/Herr ${aName},<br>sehr geehrtes Praxisteam der ${pName},`
+            : `Sehr geehrte Kolleginnen und Kollegen,<br>sehr geehrtes Praxisteam der ${pName},`;
+
+        const content = `
+            ${getHeaderHtml(false)}
+            
+            <div class="letter-recipient-box">
+                <strong>${pName}</strong><br>
+                ${aName ? aName + '<br>' : ''}
+                ${k.adresse ? k.adresse + '<br>' : ''}
+                ${k.tel ? 'Tel.: ' + k.tel : ''}
+            </div>
+
+            <div class="letter-meta">Datum: ${todayStr}</div>
+
+            <div class="letter-subject">Betreff: Urlaubsvertretung ${selectedYear} – Bestätigung für ${pName}</div>
+
+            <div style="font-size:1.02rem; line-height:1.6; margin-bottom:16px;">
+                ${salutationDoctor}<br><br>
+                ${formattedText}
+            </div>
+
+            <div class="letter-dates-list">
+                <ul style="margin:0; padding-left:22px;">
+                    ${datesListHtml}
+                </ul>
+            </div>
+
+            <div style="font-size:1.02rem; line-height:1.6; margin-top:20px;">
+                Bitte hinterlegen Sie diese Zeiten entsprechend in Ihren Patienteninformationen. Bei organisatorischen Abstimmungen erreichen Sie uns unter <strong>${myPraxis.telefon || 'unserer Praxisnummer'}</strong>.<br><br>
+                Wir wünschen Ihnen und Ihrem Praxisteam eine erholsame Urlaubszeit!<br><br>
+                Mit freundlichen kollegialen Grüßen,<br><br>
+                <strong>${aerzteNamen}</strong><br>
+                <span style="font-size:0.9rem; color:#555;">und das Praxisteam der ${myPraxis.name || 'Praxis'}</span>
+            </div>
+        `;
+
+        document.getElementById('modalPrintTitle').innerText = `Vertretungszusage an ${pName} (${selectedYear})`;
+        document.getElementById('printSheet').innerHTML = content;
+        document.getElementById('printModal').classList.add('active');
+    }
+
+    // 3. PATIENTENAUSHANG (VOLLSTÄNDIG SCHWARZ-WEISS OPTIMIERT)
+    function openPatientAushangModal(urlaubId) {
+        const u = urlaube.find(item => item.id === urlaubId);
+        if (!u) return;
+
+        const startFmt = formatDate(u.start);
+        const endFmt = formatDate(u.end);
+        const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
+        const titelStr = u.titel ? `<div style="font-size:1.1rem; color:#333; font-weight:bold; margin-top:3px;">${u.titel}</div>` : '';
+
+        let boxesHtml = '';
+        if (u.vertreter && u.vertreter.length > 0) {
+            u.vertreter.forEach(v => {
+                const k = getKollege(v.kollegeId);
+                if(k) {
+                    const pName = getKollegePraxisName(k);
+                    const aNameHtml = k.arztname ? `<div style="font-size:0.95rem; font-weight:600; color:#222; margin-bottom:3px;">${k.arztname}</div>` : '';
+                    const hzvBadge = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                    const hzvNoticeText = customHzvPatientenHinweis || defaultHzvPatientenHinweis;
+                    const hzvNotice = k.hzv ? `<p style="font-size:0.8rem; color:#000; font-style:italic; margin-top:6px; border-top:1px dashed #777; padding-top:4px;">${hzvNoticeText}</p>` : '';
+                    
+                    const isFullPeriod = (v.start === u.start && v.end === u.end);
+                    const vStartFmt = formatDate(v.start);
+                    const vEndFmt = formatDate(v.end);
+                    const vDateStr = vStartFmt === vEndFmt ? `nur am ${vStartFmt}` : `${vStartFmt} bis ${vEndFmt}`;
+                    
+                    const timeBanner = isFullPeriod
+                        ? `<div class="time-banner-bw">📅 Vertretung: gesamter Zeitraum (${vDateStr})</div>`
+                        : `<div class="time-banner-bw partial">📅 Vertretung: ${vDateStr} (Teilzeitraum)</div>`;
+
+                    boxesHtml += `
+                        <div class="sheet-box">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+                                <span style="font-size:1.15rem; font-weight:800; color:#000;">${pName}</span>
+                                ${hzvBadge}
+                            </div>
+                            ${aNameHtml}
+                            ${timeBanner}
+                            <p style="margin:3px 0; font-size:0.95rem; color:#000;">📍 <strong>Anschrift:</strong> ${k.adresse}</p>
+                            <p style="margin:3px 0; font-size:1.05rem; font-weight:800; color:#000;">📞 <strong>Telefon:</strong> ${k.tel}</p>
+                            ${hzvNotice}
+                        </div>`;
+                }
+            });
+        } else {
+            boxesHtml = `<div class="sheet-box" style="border-left-color:#000;"><p style="font-size:1.1rem; color:#000; font-weight:bold;">Die Vertretung wird zeitnah bekanntgegeben.</p></div>`;
+        }
+
+        const gridClass = (u.vertreter && u.vertreter.length > 1) ? 'boxes-grid' : 'boxes-grid single';
+        const formattedText = (customAushangText || "").split('\n').join('<br>');
+
+        const content = `
+            <div class="patient-aushang-bw">
+                ${getHeaderHtml(true)}
+                
+                <div class="sheet-title">
+                    <h1>Praxis-Information</h1>
+                    <div style="font-size:1.02rem; color:#333; margin-top:2px; font-weight:600;">Urlaubsbedingte Schließung unserer Praxis</div>
+                    <div class="sheet-date-box">Geschlossen vom ${dateStr}</div>
+                    ${titelStr}
+                </div>
+
+                <div style="font-size:0.95rem; line-height:1.45; margin:10px 0 8px 0; color:#000;">
+                    ${formattedText}
+                </div>
+
+                <div class="${gridClass}">
+                    ${boxesHtml}
+                </div>
+
+                <p style="font-size:0.82rem; color:#333; margin:6px 0 8px 0; text-align:center;">
+                    <em>Bitte melden Sie sich vor dem Aufsuchen einer Vertretungspraxis stets telefonisch dort an.</em>
+                </p>
+
+                <div class="sheet-emergency">
+                    <strong>Wichtige Notfallnummern außerhalb der Sprechzeiten:</strong><br>
+                    &bull; In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
+                    &bull; Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
+                </div>
+
+                <div class="sheet-footer">
+                    Ab dem darauffolgenden Werktag sind wir wieder zu den gewohnten Sprechzeiten für Sie da.<br>
+                    <strong>Ihr Praxisteam der ${myPraxis.name || 'Praxis'}</strong>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('modalPrintTitle').innerText = 'Patienten-Aushang (Optimiert für Schwarz-Weiß-Druck)';
+        document.getElementById('printSheet').innerHTML = content;
+        document.getElementById('printModal').classList.add('active');
+    }
+
+    // 4. MFA EINZEL-ZETTEL
+    function openSingleMfaModal(urlaubId) {
+        const u = urlaube.find(item => item.id === urlaubId);
+        if (!u) return;
+
+        const startFmt = formatDate(u.start);
+        const endFmt = formatDate(u.end);
+        const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
+
+        let boxesHtml = '';
+        if (u.vertreter && u.vertreter.length > 0) {
+            u.vertreter.forEach(v => {
+                const k = getKollege(v.kollegeId);
+                if(k) {
+                    const pName = getKollegePraxisName(k);
+                    const aNameHtml = k.arztname ? `<div style="font-size:0.92rem; font-weight:600; color:#333; margin-bottom:3px;">${k.arztname}</div>` : '';
+                    const hzvBadge = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                    const hzvMfaNoticeText = customHzvMfaHinweis || defaultHzvMfaHinweis;
+                    const hzvNotice = k.hzv ? `<div style="margin-top:6px; padding:5px 8px; background:#f4f4f4; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; color:#000;"><strong>⚠️ Praxishinweis:</strong> ${hzvMfaNoticeText}</div>` : '';
+                    
+                    const vStartFmt = formatDate(v.start);
+                    const vEndFmt = formatDate(v.end);
+                    const vDateStr = vStartFmt === vEndFmt ? `nur am ${vStartFmt}` : `${vStartFmt} bis ${vEndFmt}`;
+
+                    boxesHtml += `
+                        <div class="sheet-box">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+                                <span style="font-size:1.1rem; font-weight:800; color:#000;">${pName}</span>
+                                ${hzvBadge}
+                            </div>
+                            ${aNameHtml}
+                            <div class="time-banner-bw">📅 Vertretungstage: ${vDateStr}</div>
+                            <p style="margin:2px 0; font-size:0.92rem;">📍 <strong>Anschrift:</strong> ${k.adresse}</p>
+                            <p style="margin:2px 0; font-size:1rem; font-weight:bold;">📞 <strong>Rückfragen:</strong> ${k.tel}</p>
+                            ${hzvNotice}
+                        </div>`;
+                }
+            });
+        }
+        const gridClass = (u.vertreter && u.vertreter.length > 1) ? 'boxes-grid' : 'boxes-grid single';
+
+        const content = `
+            ${getHeaderHtml(true)}
+            <div class="sheet-title">
+                <h1>MFA Dienstblatt: Vertretungsübernahme</h1>
+                <div style="font-size:1rem; color:#333; margin-top:2px;">Wir übernehmen die Praxisvertretung im Zeitblock:</div>
+                <div class="sheet-date-box">${dateStr}</div>
+            </div>
+            <div class="${gridClass}">${boxesHtml}</div>
+            <div style="background:#ffffff; border:1.5px solid #000; padding:12px 16px; border-radius:4px; margin:14px 0;">
+                <h4 style="margin:0 0 6px 0; color:#000; text-transform:uppercase; font-size:0.88rem;">Checkliste Anmeldung / MFA:</h4>
+                <ul style="margin:0; padding-left:18px; line-height:1.6; font-size:0.92rem;">
+                    <li>Patienten auf Vertretungsschein / eGK anlegen</li>
+                    <li><strong>Bei HZV-Patienten:</strong> Prüfen, ob HZV-Vertretungsschein / HZV-Abrechnung zutrifft</li>
+                    <li>Bei Bedarf Vorbefunde oder Medikationsplan in Vertretungspraxis anfragen</li>
+                    <li>Kennzeichnung im System als Vertretungspatient</li>
+                </ul>
+            </div>
+            <div class="sheet-footer">Internes Dokument für das Praxisteam &bull; Stand: ${new Date().toLocaleDateString('de-DE')}</div>
+        `;
+        document.getElementById('modalPrintTitle').innerText = 'MFA-Vertretungszettel (A4)';
+        document.getElementById('printSheet').innerHTML = content;
+        document.getElementById('printModal').classList.add('active');
+    }
+
+    // 5. MFA JAHRESÜBERSICHT
+    function openMfaRangeModal() {
+        const selectedYear = document.getElementById('displayYear').value;
+        const fremdUrlaube = urlaube.filter(u => u.type === 'fremd' && u.start.startsWith(selectedYear)).sort((a,b) => new Date(a.start) - new Date(b.start));
+        if (fremdUrlaube.length === 0) { alert('Keine Einträge für ' + selectedYear + '!'); return; }
+
+        let rowsHtml = '';
+        fremdUrlaube.forEach(u => {
+            const startFmt = formatDate(u.start);
+            const endFmt = formatDate(u.end);
+            const dateStr = startFmt === endFmt ? startFmt : `${startFmt} – ${endFmt}`;
+            
+            let praxenList = [];
+            if (u.vertreter && u.vertreter.length > 0) {
+                u.vertreter.forEach(v => {
+                    const k = getKollege(v.kollegeId);
+                    if (k) {
+                        const pName = getKollegePraxisName(k);
+                        const aNameStr = k.arztname ? ` (${k.arztname})` : '';
+                        const hzvTag = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                        const vStartFmt = formatDate(v.start);
+                        const vEndFmt = formatDate(v.end);
+                        const vDateStr = vStartFmt === vEndFmt ? vStartFmt : `${vStartFmt} – ${vEndFmt}`;
+                        praxenList.push(`
+                            <div style="margin-bottom:6px;">
+                                <strong>${pName}</strong>${aNameStr} ${hzvTag}<br>
+                                <span style="font-size:0.85rem; font-weight:600;">📅 ${vDateStr}</span> | 
+                                <span style="font-size:0.85rem;">📞 ${k.tel}</span>
+                            </div>
+                        `);
+                    }
+                });
+            } else {
+                praxenList.push('<span style="color:#666; font-style:italic;">Keine Praxen zugeordnet</span>');
+            }
+
+            rowsHtml += `
+                <tr style="border-bottom:1px solid #000;">
+                    <td style="padding:8px; font-weight:bold; white-space:nowrap; vertical-align:top;">${dateStr}</td>
+                    <td style="padding:8px; vertical-align:top; font-size:0.95rem;">${praxenList.join('')}</td>
+                </tr>`;
+        });
+
+        const content = `
+            ${getHeaderHtml(true)}
+            <div class="sheet-title">
+                <h1>Jahresübersicht: Wir vertreten</h1>
+                <div style="font-size:1rem; color:#333; margin-top:2px;">Alle übernommenen Vertretungen im Jahr ${selectedYear}</div>
+            </div>
+            <table style="width:100%; border-collapse:collapse; margin-top:14px; border:1.5px solid #000;">
+                <thead>
+                    <tr style="background:#f0f0f0; border-bottom:2px solid #000; text-align:left;">
+                        <th style="padding:8px; color:#000; width:28%;">ZEITBLOCK</th>
+                        <th style="padding:8px; color:#000;">VERTRETENE PRAXEN &amp; KONKRETE TAGE</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+            <div class="sheet-footer">Stand: ${new Date().toLocaleDateString('de-DE')}</div>
+        `;
+        document.getElementById('modalPrintTitle').innerText = 'Jahresübersicht MFA (A4)';
+        document.getElementById('printSheet').innerHTML = content;
+        document.getElementById('printModal').classList.add('active');
+    }
+
+    function closePrintModal() { document.getElementById('printModal').classList.remove('active'); }
+    function triggerPrint() { window.print(); }
+
+    function handleLogoFileSelect(event) {
+        const file = event.target.files[0]; if (!file) return;
+        if (file.type === 'application/pdf') { alert('Bitte Bilddatei (PNG, JPG) nutzen.'); event.target.value = ''; return; }
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const maxW = 380;
+                const maxH = 140;
+                let w = img.width;
+                let h = img.height;
+                if (w > maxW || h > maxH) {
+                    const ratio = Math.min(maxW / w, maxH / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                myPraxis.logoData = canvas.toDataURL('image/png', 0.9);
+                populateProfileForm();
+                applyPraxisProfileUI();
+                saveData();
+                alert('Logo erfolgreich eingelesen und komprimiert gespeichert!');
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function removeCustomLogo() {
+        if (confirm('Logo entfernen?')) { myPraxis.logoData = ''; document.getElementById('logoFileInput').value = ''; populateProfileForm(); applyPraxisProfileUI(); saveData(); }
+    }
+
+    function saveAushangText() {
+        customAushangText = document.getElementById('customAushangText').value;
+        customHzvPatientenHinweis = document.getElementById('customHzvPatientenHinweis').value;
+        customHzvMfaHinweis = document.getElementById('customHzvMfaHinweis').value;
+        customAnfrageText = document.getElementById('customAnfrageText').value;
+        customZusageText = document.getElementById('customZusageText').value;
+
+        localStorage.setItem('rodriguez_aushang_text', customAushangText);
+        localStorage.setItem('rodriguez_hzv_patient_hinweis', customHzvPatientenHinweis);
+        localStorage.setItem('rodriguez_hzv_mfa_hinweis', customHzvMfaHinweis);
+        localStorage.setItem('rodriguez_anfrage_text', customAnfrageText);
+        localStorage.setItem('rodriguez_zusage_text', customZusageText);
+
+        alert('Alle Textvorlagen und Praxishinweise erfolgreich gespeichert!');
+    }
+
+    function saveData() {
+        try {
+            localStorage.setItem('my_praxis_profile_v2', JSON.stringify(myPraxis));
+            localStorage.setItem('rodriguez_kollegen_v3', JSON.stringify(kollegen));
+            localStorage.setItem('rodriguez_urlaube_v4', JSON.stringify(urlaube));
+        } catch(e) {
+            console.error("Fehler beim Speichern:", e);
+            alert("Hinweis: Der lokale Browser-Speicher ist voll oder gesperrt. Bitte exportieren Sie regelmäßig Ihre Sicherungsdatei!");
+        }
+    }
+
+    function formatDate(dStr) {
+        if (!dStr) return ''; const parts = dStr.split('-'); return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ 
+            myPraxis, kollegen, urlaube, customAushangText, customHzvPatientenHinweis, customHzvMfaHinweis, customAnfrageText, customZusageText 
+        }));
+        const dlNode = document.createElement('a'); dlNode.setAttribute("href", dataStr);
+        dlNode.setAttribute("download", `Urlaubsplan_Backup_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(dlNode); dlNode.click(); dlNode.remove();
+    }
+
+    function triggerImport() {
+        document.getElementById('importBackupInput').click();
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (data.myPraxis) myPraxis = data.myPraxis;
+                if (data.kollegen) {
+                    kollegen = data.kollegen.map(k => ({
+                        id: k.id,
+                        praxisname: k.praxisname || k.name || '',
+                        arztname: k.arztname || '',
+                        name: (k.praxisname || k.name || '') + (k.arztname ? ' (' + k.arztname + ')' : ''),
+                        tel: k.tel || '',
+                        adresse: k.adresse || '',
+                        hzv: !!k.hzv
+                    }));
+                }
+                if (data.urlaube) {
+                    urlaube = data.urlaube.map(u => {
+                        if (!u.vertreter) {
+                            u.vertreter = [];
+                            if (u.kollegenIds && Array.isArray(u.kollegenIds)) {
+                                u.kollegenIds.forEach(kid => {
+                                    u.vertreter.push({ kollegeId: kid, start: u.start, end: u.end });
+                                });
+                            } else if (u.kollegeId) {
+                                u.vertreter.push({ kollegeId: u.kollegeId, start: u.start, end: u.end });
+                            }
+                        }
+                        return u;
+                    });
+                }
+                if (data.customAushangText) customAushangText = data.customAushangText;
+                if (data.customHzvPatientenHinweis) customHzvPatientenHinweis = data.customHzvPatientenHinweis;
+                if (data.customHzvMfaHinweis) customHzvMfaHinweis = data.customHzvMfaHinweis;
+                if (data.customAnfrageText) customAnfrageText = data.customAnfrageText;
+                if (data.customZusageText) customZusageText = data.customZusageText;
+
+                saveData();
+                localStorage.setItem('rodriguez_aushang_text', customAushangText);
+                localStorage.setItem('rodriguez_hzv_patient_hinweis', customHzvPatientenHinweis);
+                localStorage.setItem('rodriguez_hzv_mfa_hinweis', customHzvMfaHinweis);
+                localStorage.setItem('rodriguez_anfrage_text', customAnfrageText);
+                localStorage.setItem('rodriguez_zusage_text', customZusageText);
+
+                applyPraxisProfileUI();
+                populateProfileForm();
+                renderAerzteTable();
+                document.getElementById('customAushangText').value = customAushangText;
+                document.getElementById('customHzvPatientenHinweis').value = customHzvPatientenHinweis;
+                document.getElementById('customHzvMfaHinweis').value = customHzvMfaHinweis;
+                document.getElementById('customAnfrageText').value = customAnfrageText;
+                document.getElementById('customZusageText').value = customZusageText;
+                renderKollegenTable();
+                renderTables();
+
+                alert('✅ Sicherungsdatei erfolgreich eingespielt! Alle Urlaube, Vertretungen und Praxisdaten wurden wiederhergestellt.');
+            } catch(err) {
+                alert('Fehler beim Einlesen der Sicherungsdatei: ' + err.message);
+            }
+            event.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+</script>
+</body>
+</html>
