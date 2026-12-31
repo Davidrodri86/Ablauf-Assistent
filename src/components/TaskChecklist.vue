@@ -435,7 +435,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
     <!-- 2. MFA BEREICH -->
     <div v-if="!isAdminActive" class="w-full animate-fade-in">
-      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-4 border border-slate-200 shadow-xs">
+      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-3 border border-slate-200 shadow-xs">
         <button
           type="button"
           @click.prevent="activeView = 'phase'"
@@ -468,6 +468,25 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         >
           <span>🏖️</span> <span>Aushänge & Zettel</span>
         </button>
+      </div>
+
+      <!-- EIGENE TAGESFORTSCHRITTS-KARTE (UNTER DEM REITERBALKEN) -->
+      <div
+        v-if="activeMfa && !isPracticeClosedToday.closed && !isEmployeeFreeToday(activeMfa)"
+        class="bg-white border border-slate-200 shadow-xs rounded-2xl px-5 py-3.5 mb-4 flex items-center justify-between gap-4"
+      >
+        <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden shadow-inner">
+          <div
+            class="h-full rounded-full transition-all duration-500 ease-out"
+            :class="getMfaCompletionStats(activeMfa)?.percent === 100 ? 'bg-emerald-500' : 'bg-sky-600'"
+            :style="{ width: (getMfaCompletionStats(activeMfa)?.percent || 0) + '%' }"
+          ></div>
+        </div>
+
+        <span class="text-xs sm:text-sm font-black text-slate-700 whitespace-nowrap shrink-0 font-mono">
+          {{ getMfaCompletionStats(activeMfa)?.done || 0 }} / {{ getMfaCompletionStats(activeMfa)?.total || 0 }} erledigt
+          <span class="text-slate-400 font-bold">({{ getMfaCompletionStats(activeMfa)?.percent || 0 }}%)</span>
+        </span>
       </div>
 
       <!-- TAB 1: Aktives Zeitfenster -->

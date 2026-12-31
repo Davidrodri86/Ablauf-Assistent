@@ -74,26 +74,7 @@ const visibleTeamMembers = computed(() => {
 <template>
   <div class="flex flex-col gap-4 w-full animate-fade-in">
 
-    <!-- EIGENE TAGESFORTSCHRITTS-KARTE OBEN RECHTS (BÜNDIG ZUR TAB-LEISTE LINKS) -->
-    <div
-      v-if="!isAdminActive && activeMfa && !isPracticeClosedToday.closed && !isEmployeeFreeToday(activeMfa)"
-      class="bg-white border border-slate-200 shadow-xs rounded-2xl px-5 py-3.5 flex items-center justify-between gap-4"
-    >
-      <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden shadow-inner">
-        <div
-          class="h-full rounded-full transition-all duration-500 ease-out"
-          :class="getMfaCompletionStats(activeMfa)?.percent === 100 ? 'bg-emerald-500' : 'bg-sky-600'"
-          :style="{ width: (getMfaCompletionStats(activeMfa)?.percent || 0) + '%' }"
-        ></div>
-      </div>
-
-      <span class="text-xs sm:text-sm font-black text-slate-700 whitespace-nowrap shrink-0 font-mono">
-        {{ getMfaCompletionStats(activeMfa)?.done || 0 }} / {{ getMfaCompletionStats(activeMfa)?.total || 0 }} erledigt
-        <span class="text-slate-400 font-bold">({{ getMfaCompletionStats(activeMfa)?.percent || 0 }}%)</span>
-      </span>
-    </div>
-
-    <!-- LIVE-TEAM-MONITOR DARUNTER (BÜNDIG ZUR HERO-CARD LINKS) -->
+    <!-- LIVE-TEAM-MONITOR -->
     <div class="bg-white border border-slate-200 shadow-sm rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-all duration-300">
 
       <!-- HEADER -->
