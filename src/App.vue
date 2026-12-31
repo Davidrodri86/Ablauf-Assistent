@@ -14,6 +14,7 @@ import TeamRadar from './components/TeamRadar.vue';
 import AdminPanel from './components/AdminPanel.vue';
 import TaskChecklist from './components/TaskChecklist.vue';
 import ReportModal from './components/ReportModal.vue';
+import MfaUrlaubsQuickAccess from './components/MfaUrlaubsQuickAccess.vue';
 
 const {
   state,
@@ -271,7 +272,10 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>
             <div class="lg:col-span-7 flex flex-col gap-6"><TaskChecklist /></div>
-            <div class="lg:col-span-5 flex flex-col gap-6"><TeamRadar /></div>
+            <div class="lg:col-span-5 flex flex-col gap-6">
+              <TeamRadar />
+              <MfaUrlaubsQuickAccess />
+            </div>
           </template>
         </main>
 
