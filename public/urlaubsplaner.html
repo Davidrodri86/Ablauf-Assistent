@@ -11,6 +11,7 @@
             --primary-gray: #575757;
             --accent-gold: #ECC793;
             --dark-gold: #cfa164;
+            --soft-gold: #fdf6ec;
             --bg-color: #f7f7f8;
             --card-bg: #ffffff;
             --text-main: #333333;
@@ -20,6 +21,7 @@
             --warning-color: #f39c12;
             --info-color: #2980b9;
             --hzv-color: #1976d2;
+            --hzv-soft: #eef6fc;
         }
 
         * { box-sizing: border-box; }
@@ -228,7 +230,6 @@
             border-color: var(--accent-gold);
         }
 
-        /* Einzeilige Vertreter-Liste über volle Breite */
         .vertreter-rows-list {
             display: flex;
             flex-direction: column;
@@ -245,80 +246,34 @@
             font-size: 0.88rem;
             transition: background-color 0.15s;
         }
-        .vertreter-row:last-child {
-            border-bottom: none;
-        }
-        .vertreter-row:hover {
-            background-color: #fcfbf9;
-        }
+        .vertreter-row:last-child { border-bottom: none; }
+        .vertreter-row:hover { background-color: #fcfbf9; }
         .vertreter-row.is-partial {
             border-left-color: var(--warning-color);
             background-color: #fffdf9;
         }
 
-        .vr-praxis {
-            font-weight: 700;
-            color: #222222;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .vr-arzt {
-            color: #555555;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .vr-hzv {
-            display: flex;
-            align-items: center;
-        }
-        .vr-dates {
-            color: #333333;
-            font-weight: 500;
-            white-space: nowrap;
-            text-align: right;
-        }
+        .vr-praxis { font-weight: 700; color: #222222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vr-arzt { color: #555555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vr-hzv { display: flex; align-items: center; }
+        .vr-dates { color: #333333; font-weight: 500; white-space: nowrap; text-align: right; }
 
         @media (max-width: 960px) {
-            .vertreter-row {
-                grid-template-columns: 1fr auto;
-                gap: 6px 12px;
-            }
-            .vr-dates {
-                text-align: left;
-                grid-column: 1 / -1;
-            }
+            .vertreter-row { grid-template-columns: 1fr auto; gap: 6px 12px; }
+            .vr-dates { text-align: left; grid-column: 1 / -1; }
         }
 
         .btn-del-vertreter {
-            background: transparent;
-            border: none;
-            color: #999;
-            font-size: 1.2rem;
-            cursor: pointer;
-            padding: 2px 6px;
-            line-height: 1;
-            border-radius: 4px;
-            transition: all 0.2s;
+            background: transparent; border: none; color: #999; font-size: 1.2rem;
+            cursor: pointer; padding: 2px 6px; line-height: 1; border-radius: 4px; transition: all 0.2s;
         }
         .btn-del-vertreter:hover { color: var(--danger-color); background: rgba(192, 57, 43, 0.1); }
 
-        .vertreter-empty-row {
-            padding: 9px 14px;
-            color: #888888;
-            font-size: 0.85rem;
-            font-style: italic;
-        }
+        .vertreter-empty-row { padding: 9px 14px; color: #888888; font-size: 0.85rem; font-style: italic; }
 
         .empty-blocks-box {
-            text-align: center;
-            padding: 20px;
-            color: #888;
-            border: 1px dashed var(--border-color);
-            border-radius: 8px;
-            background: #fafafa;
-            font-size: 0.9rem;
+            text-align: center; padding: 20px; color: #888;
+            border: 1px dashed var(--border-color); border-radius: 8px; background: #fafafa; font-size: 0.9rem;
         }
 
         .info-hint { background: #f8f9fa; border-left: 4px solid var(--accent-gold); padding: 9px 14px; border-radius: 4px; margin-bottom: 14px; font-size: 0.85rem; color: #555; line-height: 1.45; }
@@ -326,7 +281,7 @@
         .logo-preview-box { display: flex; align-items: center; gap: 20px; padding: 16px; background: #fafafa; border: 1px dashed var(--border-color); border-radius: 6px; margin-top: 8px; }
         .logo-preview-img { max-height: 90px; max-width: 220px; object-fit: contain; border: 1px solid #e0e0e0; background: white; padding: 4px; border-radius: 4px; }
 
-        /* Modal Basis (nur noch für Vertreter-Zuordnung und Block-Bearbeiten) */
+        /* Modal Basis */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.65); z-index: 1000; overflow-y: auto; padding: 20px; align-items: center; justify-content: center; }
         .modal-overlay.active { display: flex; }
         .modal-dialog { background: #ffffff; width: 100%; max-width: 880px; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.3); overflow: hidden; display: flex; flex-direction: column; max-height: 94vh; }
@@ -336,62 +291,185 @@
         .modal-footer { background: #ffffff; padding: 14px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px; }
 
         /* Unsichtbarer Direktdruck-Container auf dem Bildschirm */
-        #directPrintRoot {
-            display: none;
-        }
+        #directPrintRoot { display: none; }
 
-        /* A4 Druck-Layout */
-        .sheet-preview { background: #ffffff; color: #111; }
-        .sheet-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--accent-gold); padding-bottom: 14px; margin-bottom: 18px; gap: 20px; }
+        /* ========================================================
+           FARBIGES DIN-A4 DRUCK-LAYOUT (PRAXIS-FARBDESIGN)
+           ======================================================== */
+        .sheet-preview {
+            background: #ffffff;
+            color: #2b2b2b;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+        .sheet-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3.5px solid var(--accent-gold);
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+            gap: 20px;
+        }
         .sheet-logo-area { display: flex; align-items: center; gap: 14px; }
-        .sheet-logo-img { max-height: 55px; max-width: 170px; width: auto; object-fit: contain; }
-        .sheet-praxis-data { text-align: right; font-size: 0.82rem; color: #333; line-height: 1.35; }
+        .sheet-logo-img { max-height: 58px; max-width: 170px; width: auto; object-fit: contain; }
+        .sheet-brand-name {
+            font-size: 1.38rem; font-weight: 800; text-transform: uppercase;
+            letter-spacing: 1px; color: var(--primary-gray);
+        }
+        .sheet-brand-sub {
+            font-size: 0.85rem; font-weight: 700; color: var(--dark-gold);
+            text-transform: uppercase; letter-spacing: 0.8px;
+        }
+        .sheet-praxis-data { text-align: right; font-size: 0.82rem; color: #555555; line-height: 1.4; }
         
         .sheet-title { text-align: center; margin-bottom: 16px; }
-        .sheet-title h1 { color: #111; margin: 0 0 4px 0; font-size: 1.65rem; letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
-        .sheet-date-box { display: inline-block; background: #f2f2f2; border: 2px solid #000; padding: 6px 20px; border-radius: 4px; font-size: 1.25rem; font-weight: 800; color: #000; margin-top: 6px; }
-
-        .sheet-box { background: #ffffff; border: 1.5px solid #000; border-left: 6px solid #000; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
-        .sheet-box h3 { margin: 0 0 4px 0; color: #000; font-size: 1.15rem; font-weight: 800; }
-        .sheet-box p { margin: 3px 0; font-size: 0.95rem; }
+        .sheet-title h1 {
+            color: var(--primary-gray); margin: 0 0 4px 0; font-size: 1.65rem;
+            letter-spacing: 1.2px; text-transform: uppercase; font-weight: 800;
+        }
+        .sheet-title-sub { font-size: 1rem; color: #666666; font-weight: 600; margin-top: 2px; }
+        .sheet-date-box {
+            display: inline-block;
+            background: var(--soft-gold);
+            border: 2px solid var(--dark-gold);
+            padding: 7px 22px;
+            border-radius: 6px;
+            font-size: 1.22rem;
+            font-weight: 800;
+            color: #5c4018;
+            margin-top: 8px;
+        }
+        .sheet-title-tag {
+            font-size: 1.05rem; color: var(--dark-gold); font-weight: 700; margin-top: 4px;
+        }
 
         .boxes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
         .boxes-grid.single { grid-template-columns: 1fr; }
 
-        .sheet-emergency { margin-top: 14px; padding: 8px 12px; background: #ffffff; border: 1.5px solid #000; border-radius: 4px; font-size: 0.82rem; color: #000; line-height: 1.4; }
-        .sheet-footer { margin-top: 14px; text-align: center; font-size: 0.85rem; color: #000; border-top: 1px solid #000; padding-top: 8px; line-height: 1.35; }
+        .sheet-box {
+            background: #ffffff;
+            border: 1.5px solid #dcdcdc;
+            border-left: 6px solid var(--dark-gold);
+            border-radius: 6px;
+            padding: 11px 14px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .sheet-box-header {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 8px; margin-bottom: 3px;
+        }
+        .sheet-box-title { font-size: 1.1rem; font-weight: 800; color: #222222; }
+        .sheet-box-arzt { font-size: 0.92rem; font-weight: 600; color: #555555; margin-bottom: 4px; }
+        .sheet-box p { margin: 3px 0; font-size: 0.92rem; color: #333333; }
 
-        .letter-recipient-box { margin-bottom: 20px; font-size: 0.95rem; color: #222; line-height: 1.4; }
-        .letter-meta { text-align: right; font-size: 0.88rem; color: #555; margin-bottom: 20px; }
-        .letter-subject { font-size: 1.2rem; font-weight: bold; color: #111; border-bottom: 1px solid #ddd; padding-bottom: 8px; margin-bottom: 18px; }
-        .letter-dates-list { background: #fafafa; border: 1px solid var(--border-color); border-left: 4px solid var(--dark-gold); border-radius: 6px; padding: 14px 20px; margin: 16px 0; font-size: 1rem; line-height: 1.7; }
-
-        /* ========================================================
-           SPEZIFISCHE SCHWARZ-WEISS-OPTIMIERUNG (PATIENTENAUSHANG)
-           ======================================================== */
-        .patient-aushang-bw { color: #000000; background: #ffffff; }
-        .patient-aushang-bw .sheet-header { border-bottom: 2.5px solid #000000 !important; padding-bottom: 12px; margin-bottom: 16px; }
-        .patient-aushang-bw .sheet-logo-img { filter: grayscale(100%) contrast(140%) !important; max-height: 55px; }
-        .patient-aushang-bw .sheet-praxis-data { color: #000000 !important; font-size: 0.82rem; }
-        .patient-aushang-bw .sheet-title h1 { color: #000000 !important; font-size: 1.6rem; letter-spacing: 1.5px; }
-        .patient-aushang-bw .sheet-date-box { border: 2.5px solid #000000 !important; background: #f2f2f2 !important; color: #000000 !important; font-weight: 800; font-size: 1.25rem; }
-        .patient-aushang-bw .sheet-box { border: 1.5px solid #000000 !important; border-left: 6px solid #000000 !important; background: #ffffff !important; color: #000000 !important; }
-        .patient-aushang-bw .sheet-emergency { border: 1.5px solid #000000 !important; background: #ffffff !important; color: #000000 !important; }
-        .patient-aushang-bw .sheet-footer { border-top: 1.5px solid #000000 !important; color: #000000 !important; }
-
-        .badge-hzv-bw {
-            background: #000000 !important; color: #ffffff !important; border: 1px solid #000000 !important;
-            font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 3px; letter-spacing: 0.5px;
-            display: inline-block; white-space: nowrap; vertical-align: middle;
+        .sheet-badge-hzv {
+            background: var(--hzv-color);
+            color: #ffffff;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
         }
 
-        .time-banner-bw {
-            border: 1px solid #000000 !important; background: #f0f0f0 !important; color: #000000 !important;
-            font-weight: 700; font-size: 0.86rem; padding: 3px 8px; border-radius: 3px; margin: 4px 0 6px 0;
+        .sheet-time-banner {
+            background: #eef8f1;
+            border: 1px solid #b7e1c4;
+            color: #1e7040;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin: 5px 0 7px 0;
+        }
+        .sheet-time-banner.is-partial {
+            background: var(--soft-gold);
+            border-color: var(--accent-gold);
+            color: #7d5620;
+        }
+
+        .sheet-hzv-note {
+            font-size: 0.8rem;
+            color: #145a9e;
+            background: var(--hzv-soft);
+            border: 1px solid #c3ddf5;
+            border-radius: 4px;
+            padding: 5px 8px;
+            margin-top: 7px;
+            line-height: 1.35;
+        }
+
+        .sheet-checklist {
+            background: var(--soft-gold);
+            border: 1.5px solid var(--accent-gold);
+            border-left: 5px solid var(--dark-gold);
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 14px 0;
+        }
+        .sheet-checklist h4 {
+            margin: 0 0 6px 0; color: #5c4018; text-transform: uppercase; font-size: 0.88rem;
+        }
+
+        .sheet-emergency {
+            margin-top: 14px;
+            padding: 9px 14px;
+            background: #fdf4f3;
+            border: 1.5px solid #e6b8b3;
+            border-left: 5px solid var(--danger-color);
+            border-radius: 6px;
+            font-size: 0.84rem;
+            color: #4a1c17;
+            line-height: 1.45;
+        }
+        .sheet-footer {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--primary-gray);
+            border-top: 2px solid var(--accent-gold);
+            padding-top: 9px;
+            line-height: 1.4;
+        }
+
+        .letter-recipient-box { margin-bottom: 18px; font-size: 0.95rem; color: #222; line-height: 1.45; }
+        .letter-meta { text-align: right; font-size: 0.88rem; color: #666; margin-bottom: 16px; }
+        .letter-subject {
+            font-size: 1.18rem; font-weight: 800; color: var(--primary-gray);
+            border-bottom: 2px solid var(--accent-gold); padding-bottom: 7px; margin-bottom: 16px;
+        }
+        .letter-dates-list {
+            background: var(--soft-gold);
+            border: 1px solid var(--accent-gold);
+            border-left: 5px solid var(--dark-gold);
+            border-radius: 6px;
+            padding: 14px 20px;
+            margin: 16px 0;
+            font-size: 1rem;
+            line-height: 1.7;
+            color: #333;
+        }
+
+        .sheet-table {
+            width: 100%; border-collapse: collapse; margin-top: 14px;
+            border: 1.5px solid var(--dark-gold);
+        }
+        .sheet-table thead tr {
+            background: var(--soft-gold);
+            border-bottom: 2px solid var(--dark-gold);
+        }
+        .sheet-table th {
+            padding: 9px 10px; color: #5c4018; font-size: 0.8rem;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .sheet-table td {
+            padding: 9px 10px; border-bottom: 1px solid #e6decb; vertical-align: top;
         }
 
         /* ========================================================
-           PERFEKTE DIN-A4 DIREKTDRUCK-EINSTELLUNGEN
+           PERFEKTE DIN-A4 FARB-DIREKTDRUCK-EINSTELLUNGEN
            ======================================================== */
         @media print {
             @page {
@@ -407,7 +485,6 @@
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #ffffff !important;
-                color: #000000 !important;
                 font-size: 10.5pt !important;
                 overflow: visible !important;
                 -webkit-print-color-adjust: exact !important;
@@ -441,20 +518,6 @@
                 overflow: visible !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
-            }
-
-            .patient-aushang-bw * {
-                color: #000000 !important;
-            }
-            .patient-aushang-bw .badge-hzv-bw {
-                background: #000000 !important;
-                color: #ffffff !important;
-            }
-            .patient-aushang-bw .time-banner-bw {
-                background: #f0f0f0 !important;
-            }
-            .patient-aushang-bw .sheet-date-box {
-                background: #f2f2f2 !important;
             }
         }
     </style>
@@ -1571,7 +1634,7 @@
     }
 
     // =========================================================
-    // DIREKTDRUCK OHNE ZWISCHENVORSCHAU
+    // FARBIGER DIREKTDRUCK OHNE ZWISCHENVORSCHAU
     // =========================================================
     function printDirectContent(htmlContent) {
         const root = document.getElementById('directPrintRoot');
@@ -1586,26 +1649,25 @@
         if (root) root.innerHTML = '';
     });
 
-    function getHeaderHtml(isBw = false) {
+    function getHeaderHtml() {
         let logoHtml = '';
-        const imgClass = isBw ? 'sheet-logo-img logo-bw' : 'sheet-logo-img';
         if (myPraxis.logoData) {
-            logoHtml = `<img src="${myPraxis.logoData}" alt="${myPraxis.name}" class="${imgClass}">`;
+            logoHtml = `<img src="${myPraxis.logoData}" alt="${myPraxis.name}" class="sheet-logo-img">`;
         } else {
-            logoHtml = `<img src="Rodriguez-Praxis-Logo.png" onerror="this.onerror=null; this.src='Rodriguez-Praxis-Logo.jpg';" alt="${myPraxis.name}" class="${imgClass}">`;
+            logoHtml = `<img src="Rodriguez-Praxis-Logo.png" onerror="this.onerror=null; this.src='Rodriguez-Praxis-Logo.jpg';" alt="${myPraxis.name}" class="sheet-logo-img">`;
         }
 
         let aerzteBlock = '';
         if (myPraxis.aerzte && myPraxis.aerzte.length > 0) {
-            aerzteBlock = myPraxis.aerzte.map(a => `<strong>${a.name}</strong>${a.fach ? '<br><span style="font-size:0.82em; color:#333;">' + a.fach + '</span>' : ''}`).join('<br>');
+            aerzteBlock = myPraxis.aerzte.map(a => `<strong style="color:#333;">${a.name}</strong>${a.fach ? '<br><span style="font-size:0.82em; color:#666;">' + a.fach + '</span>' : ''}`).join('<br>');
         }
 
         return `
             <div class="sheet-header">
                 <div class="sheet-logo-area">${logoHtml}
                     <div>
-                        <div style="font-size:1.35rem; font-weight:bold; text-transform:uppercase; letter-spacing:1px; color:#000;">${myPraxis.name || 'Praxis'}</div>
-                        <div style="font-size:0.85rem; font-weight:bold; color:#333;">${myPraxis.praxisform || ''}</div>
+                        <div class="sheet-brand-name">${myPraxis.name || 'Praxis'}</div>
+                        <div class="sheet-brand-sub">${myPraxis.praxisform || ''}</div>
                     </div>
                 </div>
                 <div class="sheet-praxis-data">
@@ -1618,6 +1680,7 @@
             </div>`;
     }
 
+    // 1. ALLGEMEINE URLAUBSANFRAGE AN KOLLEGEN (FARBIG)
     function openGeneralAnfrageModal() {
         const selectedYear = document.getElementById('displayYear').value;
         const ownUrlaube = urlaube.filter(u => u.type === 'eigen' && u.start.startsWith(selectedYear))
@@ -1633,8 +1696,8 @@
             const startFmt = formatDate(u.start);
             const endFmt = formatDate(u.end);
             const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
-            const titelStr = u.titel ? ` (${u.titel})` : '';
-            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#111;">${dateStr}${titelStr}</li>`;
+            const titelStr = u.titel ? ` <span style="color:#8a642e;">(${u.titel})</span>` : '';
+            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#222;">${dateStr}${titelStr}</li>`;
         });
 
         const formattedText = (customAnfrageText || defaultAnfrageText).split('\n').join('<br>');
@@ -1645,7 +1708,7 @@
             : (myPraxis.name || 'Praxisteam');
 
         const content = `
-            ${getHeaderHtml(false)}
+            ${getHeaderHtml()}
             
             <div class="letter-recipient-box">
                 <strong>An die ärztlichen Kolleginnen und Kollegen</strong><br>
@@ -1671,14 +1734,15 @@
             <div style="font-size:1.02rem; line-height:1.6; margin-top:20px;">
                 Sollten Fragen aufkommen oder Abstimmungen nötig sein, können Sie uns jederzeit gerne unter <strong>${myPraxis.telefon || 'unserer Praxisnummer'}</strong> kontaktieren.<br><br>
                 Vielen Dank im Voraus für die kollegiale Zusammenarbeit und freundliche Grüße,<br><br>
-                <strong>${aerzteNamen}</strong><br>
-                <span style="font-size:0.9rem; color:#555;">und das Team der ${myPraxis.name || 'Praxis'}</span>
+                <strong style="color:#575757;">${aerzteNamen}</strong><br>
+                <span style="font-size:0.9rem; color:#666;">und das Team der ${myPraxis.name || 'Praxis'}</span>
             </div>
         `;
 
         printDirectContent(content);
     }
 
+    // 2. INDIVIDUELLES ANTWORT- / ZUSAGE-SCHREIBEN (FARBIG)
     function openKollegeZusageModal(kollegeId) {
         const k = getKollege(kollegeId);
         if (!k) return;
@@ -1708,7 +1772,7 @@
             const startFmt = formatDate(d.start);
             const endFmt = formatDate(d.end);
             const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
-            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#111;">${dateStr}</li>`;
+            datesListHtml += `<li style="margin-bottom:6px; font-weight:bold; color:#222;">${dateStr}</li>`;
         });
 
         const formattedText = (customZusageText || defaultZusageText).split('\n').join('<br>');
@@ -1723,7 +1787,7 @@
             : `Sehr geehrte Kolleginnen und Kollegen,<br>sehr geehrtes Praxisteam der ${pName},`;
 
         const content = `
-            ${getHeaderHtml(false)}
+            ${getHeaderHtml()}
             
             <div class="letter-recipient-box">
                 <strong>${pName}</strong><br>
@@ -1751,14 +1815,15 @@
                 Bitte hinterlegen Sie diese Zeiten entsprechend in Ihren Patienteninformationen. Bei organisatorischen Abstimmungen erreichen Sie uns unter <strong>${myPraxis.telefon || 'unserer Praxisnummer'}</strong>.<br><br>
                 Wir wünschen Ihnen und Ihrem Praxisteam eine erholsame Urlaubszeit!<br><br>
                 Mit freundlichen kollegialen Grüßen,<br><br>
-                <strong>${aerzteNamen}</strong><br>
-                <span style="font-size:0.9rem; color:#555;">und das Praxisteam der ${myPraxis.name || 'Praxis'}</span>
+                <strong style="color:#575757;">${aerzteNamen}</strong><br>
+                <span style="font-size:0.9rem; color:#666;">und das Praxisteam der ${myPraxis.name || 'Praxis'}</span>
             </div>
         `;
 
         printDirectContent(content);
     }
 
+    // 3. PATIENTENAUSHANG (FARBIG)
     function openPatientAushangModal(urlaubId) {
         const u = urlaube.find(item => item.id === urlaubId);
         if (!u) return;
@@ -1766,7 +1831,7 @@
         const startFmt = formatDate(u.start);
         const endFmt = formatDate(u.end);
         const dateStr = startFmt === endFmt ? startFmt : `${startFmt} bis ${endFmt}`;
-        const titelStr = u.titel ? `<div style="font-size:1.1rem; color:#333; font-weight:bold; margin-top:3px;">${u.titel}</div>` : '';
+        const titelStr = u.titel ? `<div class="sheet-title-tag">${u.titel}</div>` : '';
 
         let boxesHtml = '';
         if (u.vertreter && u.vertreter.length > 0) {
@@ -1774,10 +1839,10 @@
                 const k = getKollege(v.kollegeId);
                 if(k) {
                     const pName = getKollegePraxisName(k);
-                    const aNameHtml = k.arztname ? `<div style="font-size:0.95rem; font-weight:600; color:#222; margin-bottom:3px;">${k.arztname}</div>` : '';
-                    const hzvBadge = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                    const aNameHtml = k.arztname ? `<div class="sheet-box-arzt">${k.arztname}</div>` : '';
+                    const hzvBadge = k.hzv ? '<span class="sheet-badge-hzv">HZV-Praxis</span>' : '';
                     const hzvNoticeText = customHzvPatientenHinweis || defaultHzvPatientenHinweis;
-                    const hzvNotice = k.hzv ? `<p style="font-size:0.8rem; color:#000; font-style:italic; margin-top:6px; border-top:1px dashed #777; padding-top:4px;">${hzvNoticeText}</p>` : '';
+                    const hzvNotice = k.hzv ? `<div class="sheet-hzv-note">${hzvNoticeText}</div>` : '';
                     
                     const isFullPeriod = (v.start === u.start && v.end === u.end);
                     const vStartFmt = formatDate(v.start);
@@ -1785,69 +1850,68 @@
                     const vDateStr = vStartFmt === vEndFmt ? `nur am ${vStartFmt}` : `${vStartFmt} bis ${vEndFmt}`;
                     
                     const timeBanner = isFullPeriod
-                        ? `<div class="time-banner-bw">📅 Vertretung: gesamter Zeitraum (${vDateStr})</div>`
-                        : `<div class="time-banner-bw partial">📅 Vertretung: ${vDateStr} (Teilzeitraum)</div>`;
+                        ? `<div class="sheet-time-banner">📅 Vertretung: gesamter Zeitraum (${vDateStr})</div>`
+                        : `<div class="sheet-time-banner is-partial">📅 Vertretung: ${vDateStr} (Teilzeitraum)</div>`;
 
                     boxesHtml += `
                         <div class="sheet-box">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                                <span style="font-size:1.15rem; font-weight:800; color:#000;">${pName}</span>
+                            <div class="sheet-box-header">
+                                <span class="sheet-box-title">${pName}</span>
                                 ${hzvBadge}
                             </div>
                             ${aNameHtml}
                             ${timeBanner}
-                            <p style="margin:3px 0; font-size:0.95rem; color:#000;">📍 <strong>Anschrift:</strong> ${k.adresse}</p>
-                            <p style="margin:3px 0; font-size:1.05rem; font-weight:800; color:#000;">📞 <strong>Telefon:</strong> ${k.tel}</p>
+                            <p>📍 <strong>Anschrift:</strong> ${k.adresse}</p>
+                            <p style="font-size:1rem; font-weight:800; color:#222;">📞 <strong>Telefon:</strong> ${k.tel}</p>
                             ${hzvNotice}
                         </div>`;
                 }
             });
         } else {
-            boxesHtml = `<div class="sheet-box" style="border-left-color:#000;"><p style="font-size:1.1rem; color:#000; font-weight:bold;">Die Vertretung wird zeitnah bekanntgegeben.</p></div>`;
+            boxesHtml = `<div class="sheet-box"><p style="font-size:1.05rem; color:#555; font-weight:bold;">Die Vertretung wird zeitnah bekanntgegeben.</p></div>`;
         }
 
         const gridClass = (u.vertreter && u.vertreter.length > 1) ? 'boxes-grid' : 'boxes-grid single';
         const formattedText = (customAushangText || "").split('\n').join('<br>');
 
         const content = `
-            <div class="patient-aushang-bw">
-                ${getHeaderHtml(true)}
-                
-                <div class="sheet-title">
-                    <h1>Praxis-Information</h1>
-                    <div style="font-size:1.02rem; color:#333; margin-top:2px; font-weight:600;">Urlaubsbedingte Schließung unserer Praxis</div>
-                    <div class="sheet-date-box">Geschlossen vom ${dateStr}</div>
-                    ${titelStr}
-                </div>
+            ${getHeaderHtml()}
+            
+            <div class="sheet-title">
+                <h1>Praxis-Information</h1>
+                <div class="sheet-title-sub">Urlaubsbedingte Schließung unserer Praxis</div>
+                <div class="sheet-date-box">Geschlossen vom ${dateStr}</div>
+                ${titelStr}
+            </div>
 
-                <div style="font-size:0.95rem; line-height:1.45; margin:10px 0 8px 0; color:#000;">
-                    ${formattedText}
-                </div>
+            <div style="font-size:0.95rem; line-height:1.5; margin:10px 0 8px 0; color:#333;">
+                ${formattedText}
+            </div>
 
-                <div class="${gridClass}">
-                    ${boxesHtml}
-                </div>
+            <div class="${gridClass}">
+                ${boxesHtml}
+            </div>
 
-                <p style="font-size:0.82rem; color:#333; margin:6px 0 8px 0; text-align:center;">
-                    <em>Bitte melden Sie sich vor dem Aufsuchen einer Vertretungspraxis stets telefonisch dort an.</em>
-                </p>
+            <p style="font-size:0.84rem; color:#555; margin:8px 0; text-align:center;">
+                <em>Bitte melden Sie sich vor dem Aufsuchen einer Vertretungspraxis stets telefonisch dort an.</em>
+            </p>
 
-                <div class="sheet-emergency">
-                    <strong>Wichtige Notfallnummern außerhalb der Sprechzeiten:</strong><br>
-                    • In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
-                    • Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
-                </div>
+            <div class="sheet-emergency">
+                <strong>Wichtige Notfallnummern außerhalb der Sprechzeiten:</strong><br>
+                • In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
+                • Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
+            </div>
 
-                <div class="sheet-footer">
-                    Ab dem darauffolgenden Werktag sind wir wieder zu den gewohnten Sprechzeiten für Sie da.<br>
-                    <strong>Ihr Praxisteam der ${myPraxis.name || 'Praxis'}</strong>
-                </div>
+            <div class="sheet-footer">
+                Ab dem darauffolgenden Werktag sind wir wieder zu den gewohnten Sprechzeiten für Sie da.<br>
+                <strong>Ihr Praxisteam der ${myPraxis.name || 'Praxis'}</strong>
             </div>
         `;
 
         printDirectContent(content);
     }
 
+    // 4. MFA EINZEL-ZETTEL (FARBIG)
     function openSingleMfaModal(urlaubId) {
         const u = urlaube.find(item => item.id === urlaubId);
         if (!u) return;
@@ -1862,10 +1926,10 @@
                 const k = getKollege(v.kollegeId);
                 if(k) {
                     const pName = getKollegePraxisName(k);
-                    const aNameHtml = k.arztname ? `<div style="font-size:0.92rem; font-weight:600; color:#333; margin-bottom:3px;">${k.arztname}</div>` : '';
-                    const hzvBadge = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                    const aNameHtml = k.arztname ? `<div class="sheet-box-arzt">${k.arztname}</div>` : '';
+                    const hzvBadge = k.hzv ? '<span class="sheet-badge-hzv">HZV-Praxis</span>' : '';
                     const hzvMfaNoticeText = customHzvMfaHinweis || defaultHzvMfaHinweis;
-                    const hzvNotice = k.hzv ? `<div style="margin-top:6px; padding:5px 8px; background:#f4f4f4; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; color:#000;"><strong>⚠️ Praxishinweis:</strong> ${hzvMfaNoticeText}</div>` : '';
+                    const hzvNotice = k.hzv ? `<div class="sheet-hzv-note"><strong>⚠️ Praxishinweis:</strong> ${hzvMfaNoticeText}</div>` : '';
                     
                     const vStartFmt = formatDate(v.start);
                     const vEndFmt = formatDate(v.end);
@@ -1873,14 +1937,14 @@
 
                     boxesHtml += `
                         <div class="sheet-box">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                                <span style="font-size:1.1rem; font-weight:800; color:#000;">${pName}</span>
+                            <div class="sheet-box-header">
+                                <span class="sheet-box-title">${pName}</span>
                                 ${hzvBadge}
                             </div>
                             ${aNameHtml}
-                            <div class="time-banner-bw">📅 Vertretungstage: ${vDateStr}</div>
-                            <p style="margin:2px 0; font-size:0.92rem;">📍 <strong>Anschrift:</strong> ${k.adresse}</p>
-                            <p style="margin:2px 0; font-size:1rem; font-weight:bold;">📞 <strong>Rückfragen:</strong> ${k.tel}</p>
+                            <div class="sheet-time-banner is-partial">📅 Vertretungstage: ${vDateStr}</div>
+                            <p>📍 <strong>Anschrift:</strong> ${k.adresse}</p>
+                            <p style="font-size:0.98rem; font-weight:bold; color:#222;">📞 <strong>Rückfragen:</strong> ${k.tel}</p>
                             ${hzvNotice}
                         </div>`;
                 }
@@ -1889,15 +1953,15 @@
         const gridClass = (u.vertreter && u.vertreter.length > 1) ? 'boxes-grid' : 'boxes-grid single';
 
         const content = `
-            ${getHeaderHtml(true)}
+            ${getHeaderHtml()}
             <div class="sheet-title">
                 <h1>MFA Dienstblatt: Vertretungsübernahme</h1>
-                <div style="font-size:1rem; color:#333; margin-top:2px;">Wir übernehmen die Praxisvertretung im Zeitblock:</div>
+                <div class="sheet-title-sub">Wir übernehmen die Praxisvertretung im Zeitblock:</div>
                 <div class="sheet-date-box">${dateStr}</div>
             </div>
             <div class="${gridClass}">${boxesHtml}</div>
-            <div style="background:#ffffff; border:1.5px solid #000; padding:12px 16px; border-radius:4px; margin:14px 0;">
-                <h4 style="margin:0 0 6px 0; color:#000; text-transform:uppercase; font-size:0.88rem;">Checkliste Anmeldung / MFA:</h4>
+            <div class="sheet-checklist">
+                <h4>Checkliste Anmeldung / MFA:</h4>
                 <ul style="margin:0; padding-left:18px; line-height:1.6; font-size:0.92rem;">
                     <li>Patienten auf Vertretungsschein / eGK anlegen</li>
                     <li><strong>Bei HZV-Patienten:</strong> Prüfen, ob HZV-Vertretungsschein / HZV-Abrechnung zutrifft</li>
@@ -1911,6 +1975,7 @@
         printDirectContent(content);
     }
 
+    // 5. MFA JAHRESÜBERSICHT (FARBIG)
     function openMfaRangeModal() {
         const selectedYear = document.getElementById('displayYear').value;
         const fremdUrlaube = urlaube.filter(u => u.type === 'fremd' && u.start.startsWith(selectedYear)).sort((a,b) => new Date(a.start) - new Date(b.start));
@@ -1929,41 +1994,41 @@
                     if (k) {
                         const pName = getKollegePraxisName(k);
                         const aNameStr = k.arztname ? ` (${k.arztname})` : '';
-                        const hzvTag = k.hzv ? '<span class="badge-hzv-bw">HZV-Praxis</span>' : '';
+                        const hzvTag = k.hzv ? '<span class="sheet-badge-hzv" style="margin-left:4px;">HZV-Praxis</span>' : '';
                         const vStartFmt = formatDate(v.start);
                         const vEndFmt = formatDate(v.end);
                         const vDateStr = vStartFmt === vEndFmt ? vStartFmt : `${vStartFmt} – ${vEndFmt}`;
                         praxenList.push(`
                             <div style="margin-bottom:6px;">
-                                <strong>${pName}</strong>${aNameStr} ${hzvTag}<br>
-                                <span style="font-size:0.85rem; font-weight:600;">📅 ${vDateStr}</span> | 
-                                <span style="font-size:0.85rem;">📞 ${k.tel}</span>
+                                <strong style="color:#222;">${pName}</strong>${aNameStr} ${hzvTag}<br>
+                                <span style="font-size:0.85rem; font-weight:600; color:#5c4018;">📅 ${vDateStr}</span> | 
+                                <span style="font-size:0.85rem; color:#444;">📞 ${k.tel}</span>
                             </div>
                         `);
                     }
                 });
             } else {
-                praxenList.push('<span style="color:#666; font-style:italic;">Keine Praxen zugeordnet</span>');
+                praxenList.push('<span style="color:#888; font-style:italic;">Keine Praxen zugeordnet</span>');
             }
 
             rowsHtml += `
-                <tr style="border-bottom:1px solid #000;">
-                    <td style="padding:8px; font-weight:bold; white-space:nowrap; vertical-align:top;">${dateStr}</td>
-                    <td style="padding:8px; vertical-align:top; font-size:0.95rem;">${praxenList.join('')}</td>
+                <tr>
+                    <td style="font-weight:bold; color:#575757; white-space:nowrap;">${dateStr}</td>
+                    <td style="font-size:0.95rem;">${praxenList.join('')}</td>
                 </tr>`;
         });
 
         const content = `
-            ${getHeaderHtml(true)}
+            ${getHeaderHtml()}
             <div class="sheet-title">
                 <h1>Jahresübersicht: Wir vertreten</h1>
-                <div style="font-size:1rem; color:#333; margin-top:2px;">Alle übernommenen Vertretungen im Jahr ${selectedYear}</div>
+                <div class="sheet-title-sub">Alle übernommenen Vertretungen im Jahr ${selectedYear}</div>
             </div>
-            <table style="width:100%; border-collapse:collapse; margin-top:14px; border:1.5px solid #000;">
+            <table class="sheet-table">
                 <thead>
-                    <tr style="background:#f0f0f0; border-bottom:2px solid #000; text-align:left;">
-                        <th style="padding:8px; color:#000; width:28%;">ZEITBLOCK</th>
-                        <th style="padding:8px; color:#000;">VERTRETENE PRAXEN & KONKRETE TAGE</th>
+                    <tr>
+                        <th style="width:28%;">Zeitblock</th>
+                        <th>Vertretene Praxen & konkrete Tage</th>
                     </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
