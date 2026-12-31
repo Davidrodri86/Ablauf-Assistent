@@ -49,6 +49,8 @@ const DEFAULT_DOWNLOAD_URL = 'https://github.com/Davidrodri86/Ablauf-Assistent/r
 const isLocalBrowser = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const isCheckingUpdate = ref(false);
 const updateCheckResult = ref(null);
+const isStartingUpdate = ref(false);
+const updateStartError = ref('');
 const isRestarting = ref(false);
 
 const canDownloadOnThisPc = (result) => {
@@ -60,6 +62,7 @@ const canDownloadOnThisPc = (result) => {
 const checkUpdateManually = async () => {
   isCheckingUpdate.value = true;
   updateCheckResult.value = null;
+  updateStartError.value = '';
 
   try {
     const socket = io(`http://${window.location.hostname}:3000`);
@@ -86,6 +89,30 @@ const checkUpdateManually = async () => {
   } catch (err) {
     updateCheckResult.value = { error: "Verbindungsaufbau fehlgeschlagen." };
     isCheckingUpdate.value = false;
+  }
+};
+
+const startAutoUpdate = async () => {
+  if (!confirm("Möchtest du das Update jetzt automatisch auf dem Server starten? Der Server wird dabei kurz neu gestartet.")) {
+    return;
+  }
+
+  isStartingUpdate.value = true;
+  updateStartError.value = '';
+
+  try {
+    const res = await fetch(`http://${window.location.hostname}:3000/api/trigger-update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      updateStartError.value = data?.message || 'Das Update konnte nicht automatisch gestartet werden.';
+      isStartingUpdate.value = false;
+    }
+  } catch (err) {
+    updateStartError.value = 'Verbindung zum Praxisserver fehlgeschlagen.';
+    isStartingUpdate.value = false;
   }
 };
 
@@ -188,31 +215,37 @@ const restartServer = async () => {
                 <span>Ein neues Update ist verfügbar! (Lokal: {{ updateCheckResult.localHash }} ➔ GitHub: {{ updateCheckResult.remoteHash }})</span>
               </div>
 
-              <!-- Download-Button AUSSCHLIESSLICH auf dem Server-PC anzeigen -->
-              <a
-                v-if="canDownloadOnThisPc(updateCheckResult)"
-                :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
-                target="_blank"
-                rel="noopener noreferrer"
-                download="Ablauf-Assistent-Setup.bat"
-                class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition inline-flex items-center justify-center gap-1.5 shrink-0"
-              >
-                ⬇️ Update herunterladen (.bat)
-              </a>
+              <!-- 1-Klick-Start & Fallback-Download AUSSCHLIESSLICH auf dem Server-PC anzeigen -->
+              <div v-if="canDownloadOnThisPc(updateCheckResult)" class="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  @click="startAutoUpdate"
+                  :disabled="isStartingUpdate"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <span>{{ isStartingUpdate ? '⏳' : '🚀' }}</span>
+                  <span>{{ isStartingUpdate ? 'Update läuft...' : 'Jetzt automatisch aktualisieren' }}</span>
+                </button>
+
+                <a
+                  :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="Ablauf-Assistent-Setup.bat"
+                  class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-2xs transition inline-flex items-center justify-center gap-1.5"
+                >
+                  ⬇️ .bat laden
+                </a>
+              </div>
+            </div>
+
+            <div v-if="updateStartError" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+              ⚠️ {{ updateStartError }}
             </div>
 
             <!-- Kurzanleitung nur auf dem Server-PC -->
             <div v-if="canDownloadOnThisPc(updateCheckResult)" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 font-normal text-slate-700 space-y-1">
-              <p><strong>Kurzanleitung:</strong> Laden Sie <strong>Ablauf-Assistent-Setup.bat</strong> herunter, verschieben Sie die Datei in Ihren Praxis-Ordner und starten Sie sie einmal per Doppelklick. Ihre Praxisdaten und Lizenz bleiben erhalten.</p>
-              <a
-                :href="updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL"
-                target="_blank"
-                rel="noopener noreferrer"
-                download="Ablauf-Assistent-Setup.bat"
-                class="block font-mono text-[11px] text-sky-700 underline break-all hover:text-sky-900"
-              >
-                {{ updateCheckResult.downloadUrl || DEFAULT_DOWNLOAD_URL }}
-              </a>
+              <p><strong>1-Klick-Update:</strong> Klicken Sie einfach auf <strong>„Jetzt automatisch aktualisieren“</strong>. Der Server startet die <code>1-Klick-Update.bat</code> (bzw. <code>Ablauf-Assistent-Setup.bat</code>) automatisch und lädt alle PCs danach von selbst neu.</p>
             </div>
 
             <!-- Schutz-Hinweis auf allen Client-PCs (ohne Download-Link) -->

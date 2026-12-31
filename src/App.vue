@@ -47,8 +47,28 @@ const activationError = ref('');
 const isActivating = ref(false);
 
 const updateAvailable = ref(false);
+const isServerPc = ref(['localhost', '127.0.0.1'].includes(window.location.hostname));
 const isUpdating = ref(false);
 const updateBannerDismissed = ref(false);
+
+const triggerBannerUpdate = async () => {
+  if (!confirm("Möchtest du das Update jetzt automatisch auf dem Server starten? Der Server wird dabei kurz neu gestartet.")) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`http://${window.location.hostname}:3000/api/trigger-update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(data?.message || 'Das Update konnte nicht automatisch gestartet werden.');
+    }
+  } catch (err) {
+    alert('Verbindung zum Praxisserver fehlgeschlagen.');
+  }
+};
 
 const urlaubsIframeRef = ref(null);
 const urlaubsIframeHeight = ref('980px');
@@ -126,6 +146,9 @@ onMounted(() => {
     socket.on('update-status', (data) => {
       if (data && typeof data.updateAvailable === 'boolean') {
         updateAvailable.value = data.updateAvailable;
+      }
+      if (data && typeof data.isServerPc === 'boolean') {
+        isServerPc.value = data.isServerPc;
       }
     });
 
@@ -222,14 +245,22 @@ onBeforeUnmount(() => {
     <SetupWizard v-if="state.isSetupComplete === false" />
 
     <div v-else>
-      <!-- UPDATE-HINWEISBANNER (AUF ALLEN CLIENTS OHNE DOWNLOAD-LINK) -->
+      <!-- UPDATE-HINWEISBANNER (MIT 1-KLICK-START FÜR ADMIN AM SERVER-PC) -->
       <div v-if="updateAvailable && !updateBannerDismissed" class="bg-gradient-to-r from-sky-600 via-teal-600 to-emerald-600 text-white px-4 py-2.5 shadow-md flex items-center justify-between gap-4 flex-wrap print:hidden relative z-40">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
           <span class="text-xl">🚀</span>
           <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
             <span class="text-xs sm:text-sm font-black">Ein neues Update ist verfügbar!</span>
-            <span class="text-xs text-white/95">Bitte direkt am Haupt-PC (Server) unter <strong>Admin-Zentrale → Praxisführung → Software & Server-Steuerung</strong> aktualisieren.</span>
+            <span v-if="!isAdminActive || !isServerPc" class="text-xs text-white/95">Bitte direkt am Haupt-PC (Server) unter <strong>Admin-Zentrale → Praxisführung → Software & Server-Steuerung</strong> aktualisieren.</span>
           </div>
+          <button
+            v-if="isAdminActive && isServerPc"
+            type="button"
+            @click="triggerBannerUpdate"
+            class="bg-white hover:bg-emerald-50 text-emerald-800 px-3.5 py-1.5 rounded-lg text-xs font-black shadow-sm transition cursor-pointer"
+          >
+            Jetzt automatisch aktualisieren
+          </button>
         </div>
         <button @click="updateBannerDismissed = true" class="text-white/80 hover:text-white px-2 py-1 text-xs font-bold shrink-0">✕</button>
       </div>

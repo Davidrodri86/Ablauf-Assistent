@@ -325,23 +325,35 @@ function checkForGitUpdates(callback, isServerRequest = false) {
 }
 
 function triggerUpdateExecution() {
-  if (isUpdateInProgress) return;
+  if (isUpdateInProgress) return { success: true, alreadyRunning: true };
   isUpdateInProgress = true;
 
-  console.log("🚀 Update-Prozess ausgelöst! Starte update.bat...");
+  const candidates = [
+    '1-Klick-Update.bat',
+    'Ablauf-Assistent-Setup.bat',
+    'update.bat'
+  ];
+
+  const foundBat = candidates
+    .map(name => path.join(__dirname, name))
+    .find(fullPath => fs.existsSync(fullPath));
+
+  if (!foundBat) {
+    isUpdateInProgress = false;
+    return { success: false, message: "Keine Update-Datei (1-Klick-Update.bat / Ablauf-Assistent-Setup.bat) im Hauptordner gefunden." };
+  }
+
+  console.log(`🚀 Update-Prozess ausgelöst! Starte ${path.basename(foundBat)}...`);
   io.emit('update-in-progress');
 
-  const batPath = path.join(__dirname, 'update.bat');
-  if (fs.existsSync(batPath)) {
-    const child = spawn('cmd.exe', ['/c', batPath], {
-      detached: true,
-      stdio: 'ignore',
-      cwd: __dirname
-    });
-    child.unref();
-  } else {
-    isUpdateInProgress = false;
-  }
+  const child = spawn('cmd.exe', ['/c', foundBat], {
+    detached: true,
+    stdio: 'ignore',
+    cwd: __dirname
+  });
+  child.unref();
+
+  return { success: true, script: path.basename(foundBat) };
 }
 
 function triggerServerRestart() {
@@ -457,8 +469,13 @@ io.on('connection', (socket) => {
     }, isServer);
   });
 
-  socket.on('trigger-update', () => {
-    if (isServer) triggerUpdateExecution();
+  socket.on('trigger-update', (callback) => {
+    if (!isServer) {
+      if (typeof callback === 'function') callback({ success: false, message: "Updates dürfen nur direkt auf dem Server-PC gestartet werden." });
+      return;
+    }
+    const res = triggerUpdateExecution();
+    if (typeof callback === 'function') callback(res);
   });
 
   socket.on('trigger-restart', () => {
@@ -519,8 +536,8 @@ app.post('/api/trigger-update', (req, res) => {
   if (!isLocalhostAddress(req.ip)) {
     return res.status(403).json({ success: false, message: "Updates dürfen nur direkt auf dem Server-PC gestartet werden." });
   }
-  triggerUpdateExecution();
-  res.json({ success: true, message: "Update gestartet" });
+  const result = triggerUpdateExecution();
+  res.status(result.success ? 200 : 404).json(result);
 });
 
 app.post('/api/restart-server', (req, res) => {
