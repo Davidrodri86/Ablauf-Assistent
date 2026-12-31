@@ -596,22 +596,22 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                 <!-- UNTERE HÄLFTE: 2 OPTISCH GETRENNTE KARTEN (50% LINKS: BLOCK & FORTSCHRITT | 50% RECHTS: ZEIT & COUNTDOWN) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
-                  <!-- LINKER BLOCK: AKTUELLER BLOCK & FORTSCHRITT (BLAU-AKZENT) -->
+                  <!-- LINKER BLOCK: AKTUELLER BLOCK & FORTSCHRITT (EINHEITLICH BLAU GESTALTET) -->
                   <div class="bg-sky-950/60 border border-sky-500/40 rounded-2xl p-2.5 flex flex-col gap-2.5">
-                    <!-- OBEN LINKS: Raum-Umschalter -->
-                    <div class="w-full flex items-center justify-between gap-2 bg-white text-slate-900 p-1.5 rounded-xl border border-sky-200 shadow-sm min-h-[46px]">
-                      <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0">
-                        <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-md transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
-                        <span class="text-[11px] font-black text-slate-700 min-w-[44px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
-                        <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-md transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
+                    <!-- OBEN LINKS: Raum-Umschalter (gleiche Farbe wie Fortschritt darunter) -->
+                    <div class="w-full flex items-center justify-between gap-2 bg-sky-900/50 text-white p-1.5 rounded-xl border border-sky-500/30 min-h-[46px]">
+                      <div class="flex items-center bg-slate-950/50 p-0.5 rounded-lg border border-sky-500/30 shrink-0">
+                        <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-sky-500/30 rounded-md transition text-sky-200 font-black flex items-center justify-center cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
+                        <span class="text-[11px] font-black text-white min-w-[44px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
+                        <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-sky-500/30 rounded-md transition text-sky-200 font-black flex items-center justify-center cursor-pointer" title="Nächstes Zeitfenster">▶</button>
                       </div>
-                      <div class="flex items-center justify-end min-w-0 flex-1 pr-2 py-0.5 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
+                      <div class="flex items-center justify-end min-w-0 flex-1 pr-2 py-0.5 font-black text-xs sm:text-sm text-white" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
                         <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
                         <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
                       </div>
                     </div>
 
-                    <!-- UNTEN LINKS: Block-Fortschritt -->
+                    <!-- UNTEN LINKS: Block-Fortschritt (identische Farbe) -->
                     <div class="bg-sky-900/50 px-3 py-2 rounded-xl border border-sky-500/30 flex flex-col justify-center min-h-[46px]">
                       <div class="flex justify-between items-center text-[11px] font-bold text-sky-100 mb-1.5">
                         <span>Block-Fortschritt</span>
