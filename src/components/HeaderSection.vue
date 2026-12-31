@@ -10,6 +10,7 @@ const {
   state,
   loggedInUser,
   activeMfa,
+  activeView,
   realMfas,
   currentDay,
   formattedRealTime,
@@ -36,11 +37,21 @@ const adminId = computed(() => {
 });
 
 const getHeaderBtnClass = (mfaKey) => {
-  const isSelected = activeMfa.value === mfaKey;
+  const isSelected = activeMfa.value === mfaKey && activeView.value !== 'urlaubsplaner';
   if (isSelected) {
     return 'bg-sky-600 text-white font-black shadow-xs border-sky-700';
   }
   return 'bg-white hover:bg-slate-100 text-slate-700 font-bold border-slate-200/80';
+};
+
+const openUrlaubsplaner = () => {
+  setActiveMfa(adminId.value);
+  activeView.value = 'urlaubsplaner';
+};
+
+const openAdminZentrale = () => {
+  setActiveMfa(adminId.value);
+  activeView.value = 'admin_settings';
 };
 
 const toggleSimulation = () => {
@@ -62,7 +73,7 @@ const resetToRealTime = () => {
       <!-- LINKS: LOGO, PRAXISNAME & KOMPAKTE ADMIN/MFA-SCHALTLEISTE IN EINER ZEILE -->
       <div class="flex items-center gap-3 sm:gap-4 flex-wrap sm:flex-nowrap min-w-0">
         <!-- LOGO & PRAXISNAME -->
-        <div class="flex items-center gap-3 cursor-pointer shrink-0" @click="isUserAdmin ? setActiveMfa(adminId) : null">
+        <div class="flex items-center gap-3 cursor-pointer shrink-0" @click="isUserAdmin ? openAdminZentrale() : null">
           <div class="w-10 h-10 rounded-2xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center text-xl shadow-inner">
             🗂️
           </div>
@@ -79,12 +90,22 @@ const resetToRealTime = () => {
         >
           <button
             type="button"
-            @click.prevent="setActiveMfa(adminId)"
+            @click.prevent="openAdminZentrale"
             class="px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center gap-1.5 cursor-pointer shrink-0"
-            :class="activeMfa === adminId ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'"
+            :class="activeMfa === adminId && activeView !== 'urlaubsplaner' ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'"
             title="Zur Admin-Zentrale wechseln"
           >
             <span>🛡️</span> <span>Admin-Zentrale</span>
+          </button>
+
+          <button
+            type="button"
+            @click.prevent="openUrlaubsplaner"
+            class="px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center gap-1.5 cursor-pointer shrink-0"
+            :class="activeView === 'urlaubsplaner' ? 'bg-amber-500 text-white border-amber-600 shadow-xs' : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'"
+            title="Urlaubs- & Vertretungsplaner öffnen"
+          >
+            <span>🏖️</span> <span>Urlaubsplaner</span>
           </button>
 
           <span class="text-slate-300 font-bold px-0.5 select-none">|</span>

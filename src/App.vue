@@ -51,6 +51,21 @@ const updateAvailable = ref(false);
 const isUpdating = ref(false);
 const updateBannerDismissed = ref(false);
 
+const urlaubsIframeRef = ref(null);
+const urlaubsIframeHeight = ref('980px');
+
+const adjustUrlaubsIframeHeight = () => {
+  try {
+    const iframe = urlaubsIframeRef.value;
+    if (iframe && iframe.contentWindow && iframe.contentWindow.document?.body) {
+      const h = iframe.contentWindow.document.body.scrollHeight;
+      if (h > 400) {
+        urlaubsIframeHeight.value = `${h + 40}px`;
+      }
+    }
+  } catch (e) {}
+};
+
 const submitActivation = () => {
   activationError.value = '';
   if (!inputKey.value.trim()) {
@@ -234,7 +249,22 @@ onBeforeUnmount(() => {
 
         <HeaderSection class="print:hidden" />
 
-        <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 pt-4 pb-6 sm:px-6 lg:px-8 print:hidden" :class="isAdminActive ? 'flex flex-col gap-8' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'">
+        <!-- EIGENSTÄNDIGE VOLLBILD-ANSICHT FÜR DEN URLAUBSPLANER (NUR ADMIN) -->
+        <main v-if="isAdminActive && activeView === 'urlaubsplaner'" class="flex-grow w-full mx-auto px-3 pt-3 pb-6 sm:px-5 lg:px-6 print:hidden">
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <iframe
+              ref="urlaubsIframeRef"
+              src="/urlaubsplaner.html"
+              title="Urlaubs- & Vertretungsplaner"
+              class="w-full border-0 block bg-[#f7f7f8]"
+              :style="{ height: urlaubsIframeHeight, minHeight: '950px' }"
+              @load="adjustUrlaubsIframeHeight"
+            ></iframe>
+          </div>
+        </main>
+
+        <!-- NORMALE HAUPTANSICHT -->
+        <main v-else class="flex-grow max-w-[1600px] w-full mx-auto px-4 pt-4 pb-6 sm:px-6 lg:px-8 print:hidden" :class="isAdminActive ? 'flex flex-col gap-8' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'">
           <template v-if="isAdminActive">
             <div class="flex flex-col gap-6"><TaskChecklist /></div>
             <AdminPanel v-if="activeView === 'admin_settings'" />
