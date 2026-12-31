@@ -7,6 +7,7 @@ import confetti from 'canvas-confetti';
 import { watch, ref, nextTick } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
 import MfaUrlaubsQuickAccess from './MfaUrlaubsQuickAccess.vue';
+import TeamRadar from './TeamRadar.vue';
 
 const {
   state,
@@ -198,7 +199,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 <template>
   <div
     class="flex flex-col gap-4 w-full animate-fade-in relative mx-auto"
-    :class="isAdminActive ? 'max-w-7xl' : 'max-w-5xl'"
+    :class="isAdminActive ? 'max-w-7xl' : 'w-full'"
   >
     <!-- PRAXIS GESCHLOSSEN BANNER -->
     <div v-if="isPracticeClosedToday.closed" class="bg-sky-50 text-sky-900 p-6 rounded-2xl shadow-sm flex items-center justify-between flex-wrap gap-4 border-2 border-sky-300">
@@ -433,9 +434,10 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
       </div>
     </div>
 
-    <!-- 2. MFA BEREICH -->
+    <!-- 2. MFA BEREICH (VOLLE BREITE FÜR REITERBALKEN & FORTSCHRITTSBALKEN) -->
     <div v-if="!isAdminActive" class="w-full animate-fade-in">
-      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-3 border border-slate-200 shadow-xs">
+      <!-- REITERBALKEN ÜBER GESAMTE BILDBREITE -->
+      <div class="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl mb-3 border border-slate-200 shadow-xs w-full">
         <button
           type="button"
           @click.prevent="activeView = 'phase'"
@@ -466,14 +468,14 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           :class="activeView === 'mfa_urlaub' ? 'bg-amber-500 text-white shadow-sm border-amber-600' : 'bg-transparent text-slate-600 hover:bg-amber-50 hover:text-amber-900 border-transparent'"
           class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
-          <span>🏖️</span> <span>Aushänge & Zettel</span>
+          <span>🏖️</span> <span>Urlaub &amp; Vertretung</span>
         </button>
       </div>
 
-      <!-- EIGENE TAGESFORTSCHRITTS-KARTE (UNTER DEM REITERBALKEN) -->
+      <!-- EIGENE TAGESFORTSCHRITTS-KARTE (ÜBER GESAMTE BILDBREITE UNTER DEM REITERBALKEN) -->
       <div
         v-if="activeMfa && !isPracticeClosedToday.closed && !isEmployeeFreeToday(activeMfa)"
-        class="bg-white border border-slate-200 shadow-xs rounded-2xl px-5 py-3.5 mb-4 flex items-center justify-between gap-4"
+        class="bg-white border border-slate-200 shadow-xs rounded-2xl px-5 py-3.5 mb-4 flex items-center justify-between gap-4 w-full"
       >
         <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden shadow-inner">
           <div
@@ -489,271 +491,278 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </span>
       </div>
 
-      <!-- TAB 1: Aktives Zeitfenster -->
-      <div v-if="activeView === 'phase'" class="animate-fade-in space-y-4">
-        <div v-if="isPracticeClosedToday.closed" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
-          <span class="text-6xl drop-shadow-sm">🏖️</span>
-          <h4 class="text-2xl font-black text-slate-800">Praxis heute geschlossen</h4>
-          <p class="text-base font-semibold text-slate-500">Grund: {{ isPracticeClosedToday.reason }}</p>
-        </div>
-        <div v-else-if="isMfaSickToday(activeMfa)" class="bg-rose-50 border-2 border-dashed border-rose-200 p-10 rounded-3xl text-center space-y-3">
-          <span class="text-6xl drop-shadow-sm">🤒</span>
-          <h4 class="text-2xl font-black text-slate-800">Gute Besserung, {{ getEmployeeFullName(activeMfa) }}!</h4>
-          <p class="text-base font-semibold text-slate-500">
-            <template v-if="getActiveSickLeave(activeMfa)?.substituteMfa">
-              Du bist bis {{ formatDateDe(getActiveSickLeave(activeMfa)?.endDate) }} krankgemeldet – <strong>{{ getEmployeeFullName(getActiveSickLeave(activeMfa)?.substituteMfa) }}</strong> übernimmt deine Aufgaben.
-            </template>
-            <template v-else>
-              Du bist bis {{ formatDateDe(getActiveSickLeave(activeMfa)?.endDate) }} krankgemeldet – deine Aufgaben stehen dem Team im Live-Monitor zur Übernahme bereit.
-            </template>
-          </p>
-        </div>
-        <div v-else-if="isEmployeeFreeToday(activeMfa)" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
-          <span class="text-6xl drop-shadow-sm">🌴</span>
-          <h4 class="text-2xl font-black text-slate-800">Schönen freien Tag, {{ getEmployeeFullName(activeMfa) }}!</h4>
-          <p class="text-base font-semibold text-slate-500">Erhol dich gut und bis bald.</p>
-        </div>
-        <div v-else class="space-y-4">
-          <!-- OPTIMIERTE HERO-CARD MIT FIXIERTER BLÄTTER-POSITION -->
-          <div class="bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 text-white relative overflow-hidden">
-            <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
-            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pl-3">
-              <div class="flex flex-col gap-2 min-w-0 flex-1 w-full">
-                <p class="text-[10px] text-sky-400 font-black uppercase tracking-widest flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span> Aktiver Dienstlauf
-                </p>
-                <h2 class="text-2xl sm:text-3xl font-black tracking-tight leading-none text-white">
-                  {{ getEmployeeFullName(activeMfa) }}
-                </h2>
-                <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                  <span
-                    v-for="(chip, idx) in formatRoleChips(getMfaActiveScheduleAndFunction(activeMfa)?.currentFunction)"
-                    :key="idx"
-                    class="text-xs font-bold px-2.5 py-1 rounded-lg border"
-                    :class="idx === 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-sky-200 border-slate-700'"
-                  >
-                    {{ chip }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="flex flex-col gap-2.5 w-full lg:w-[310px] shrink-0">
-                <div class="flex items-center justify-between gap-2.5 bg-slate-800/90 p-2 rounded-2xl border border-slate-700">
-                  <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3.5 py-1.5 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600">
-                    {{ getActiveBlock(activeMfa)?.time || '00:00' }}
-                  </span>
-                  <span
-                    :class="getPhaseBadgeClass(activeMfa, activeBlockIndex).replace('bg-gold-100 text-gold-800', 'bg-emerald-500 text-white border-emerald-600').replace('bg-grau-100 text-grau-500', 'bg-slate-700 text-slate-300 border-slate-600')"
-                    class="text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl border shadow-sm"
-                  >
-                    {{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}
-                  </span>
-                </div>
-
-                <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80">
-                  <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
-                    <span>Block-Fortschritt</span>
-                    <span class="font-mono text-white font-black">
-                      {{ getBlockCompletionStats(activeMfa, activeBlockIndex).done }} / {{ getBlockCompletionStats(activeMfa, activeBlockIndex).total }} erledigt
+      <!-- TAB 1: Aktives Zeitfenster (2 SPALTEN: LINKS DIENSTLAUF+AUFGABEN, RECHTS LIVE-TEAM-MONITOR AUF GLEICHER HÖHE) -->
+      <div v-if="activeView === 'phase'" class="animate-fade-in grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div v-if="isPracticeClosedToday.closed" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
+            <span class="text-6xl drop-shadow-sm">🏖️</span>
+            <h4 class="text-2xl font-black text-slate-800">Praxis heute geschlossen</h4>
+            <p class="text-base font-semibold text-slate-500">Grund: {{ isPracticeClosedToday.reason }}</p>
+          </div>
+          <div v-else-if="isMfaSickToday(activeMfa)" class="bg-rose-50 border-2 border-dashed border-rose-200 p-10 rounded-3xl text-center space-y-3">
+            <span class="text-6xl drop-shadow-sm">🤒</span>
+            <h4 class="text-2xl font-black text-slate-800">Gute Besserung, {{ getEmployeeFullName(activeMfa) }}!</h4>
+            <p class="text-base font-semibold text-slate-500">
+              <template v-if="getActiveSickLeave(activeMfa)?.substituteMfa">
+                Du bist bis {{ formatDateDe(getActiveSickLeave(activeMfa)?.endDate) }} krankgemeldet – <strong>{{ getEmployeeFullName(getActiveSickLeave(activeMfa)?.substituteMfa) }}</strong> übernimmt deine Aufgaben.
+              </template>
+              <template v-else>
+                Du bist bis {{ formatDateDe(getActiveSickLeave(activeMfa)?.endDate) }} krankgemeldet – deine Aufgaben stehen dem Team im Live-Monitor zur Übernahme bereit.
+              </template>
+            </p>
+          </div>
+          <div v-else-if="isEmployeeFreeToday(activeMfa)" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
+            <span class="text-6xl drop-shadow-sm">🌴</span>
+            <h4 class="text-2xl font-black text-slate-800">Schönen freien Tag, {{ getEmployeeFullName(activeMfa) }}!</h4>
+            <p class="text-base font-semibold text-slate-500">Erhol dich gut und bis bald.</p>
+          </div>
+          <div v-else class="space-y-4">
+            <!-- OPTIMIERTE HERO-CARD MIT FIXIERTER BLÄTTER-POSITION -->
+            <div class="bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 text-white relative overflow-hidden">
+              <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
+              <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pl-3">
+                <div class="flex flex-col gap-2 min-w-0 flex-1 w-full">
+                  <p class="text-[10px] text-sky-400 font-black uppercase tracking-widest flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span> Aktiver Dienstlauf
+                  </p>
+                  <h2 class="text-2xl sm:text-3xl font-black tracking-tight leading-none text-white">
+                    {{ getEmployeeFullName(activeMfa) }}
+                  </h2>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span
+                      v-for="(chip, idx) in formatRoleChips(getMfaActiveScheduleAndFunction(activeMfa)?.currentFunction)"
+                      :key="idx"
+                      class="text-xs font-bold px-2.5 py-1 rounded-lg border"
+                      :class="idx === 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-sky-200 border-slate-700'"
+                    >
+                      {{ chip }}
                     </span>
                   </div>
-                  <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                </div>
+
+                <div class="flex flex-col gap-2.5 w-full lg:w-[310px] shrink-0">
+                  <div class="flex items-center justify-between gap-2.5 bg-slate-800/90 p-2 rounded-2xl border border-slate-700">
+                    <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3.5 py-1.5 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600">
+                      {{ getActiveBlock(activeMfa)?.time || '00:00' }}
+                    </span>
+                    <span
+                      :class="getPhaseBadgeClass(activeMfa, activeBlockIndex).replace('bg-gold-100 text-gold-800', 'bg-emerald-500 text-white border-emerald-600').replace('bg-grau-100 text-grau-500', 'bg-slate-700 text-slate-300 border-slate-600')"
+                      class="text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl border shadow-sm"
+                    >
+                      {{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}
+                    </span>
+                  </div>
+
+                  <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80">
+                    <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
+                      <span>Block-Fortschritt</span>
+                      <span class="font-mono text-white font-black">
+                        {{ getBlockCompletionStats(activeMfa, activeBlockIndex).done }} / {{ getBlockCompletionStats(activeMfa, activeBlockIndex).total }} erledigt
+                      </span>
+                    </div>
+                    <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                      <div
+                        class="h-full rounded-full transition-all duration-500"
+                        :class="isActiveBlockCompleted ? 'bg-emerald-400' : 'bg-sky-400'"
+                        :style="{ width: getBlockCompletionStats(activeMfa, activeBlockIndex).percent + '%' }"
+                      ></div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-start gap-3 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+                      <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
+                      <span class="text-[11px] font-black text-slate-700 min-w-[54px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
+                      <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
+                    </div>
+                    <div class="flex items-center justify-start min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
+                      <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
+                      <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    v-if="isActiveBlockCompleted && !isLastBlock"
+                    type="button"
+                    @click.prevent="navigateBlock(1)"
+                    class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-2.5 px-4 rounded-2xl shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Nächstes Zeitfenster</span> <span class="text-lg leading-none">→</span>
+                  </button>
+
+                  <div
+                    v-else-if="getActivePhaseTimer(activeMfa, activeBlockIndex)"
+                    :class="getActivePhaseTimer(activeMfa, activeBlockIndex)?.isOvertime ? 'bg-rose-500 text-white animate-pulse border-rose-400' : 'bg-slate-800 text-slate-300 border-slate-700'"
+                    class="flex items-center justify-center gap-2 text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border transition-colors shadow-sm"
+                  >
+                    <span class="text-base">⏳</span>
+                    <span class="font-mono tracking-wide">{{ getActivePhaseTimer(activeMfa, activeBlockIndex)?.text }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- AKTIVE AUFGABEN-LISTE -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+              <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                <span>Zu erledigende Aufgaben</span>
+                <span>Aktionen</span>
+              </div>
+
+              <div class="divide-y divide-slate-100">
+                <div
+                  v-for="(task, tIdx) in getActiveBlock(activeMfa)?.tasks || []"
+                  :key="tIdx"
+                  :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done' ? 'bg-slate-50/60' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-50/30' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-50/30' : 'bg-white hover:bg-slate-50/80 transition-colors'"
+                  class="flex items-stretch group relative"
+                >
+                  <div
+                    class="w-1.5 shrink-0 transition-colors"
+                    :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done' ? 'bg-emerald-500' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-500' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-500' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-slate-400' : 'bg-transparent'"
+                  ></div>
+
+                  <div class="flex-grow p-4 flex items-start sm:items-center gap-3.5 cursor-pointer" @click.prevent="handleDoneClick($event, activeMfa, activeBlockIndex, tIdx)">
                     <div
-                      class="h-full rounded-full transition-all duration-500"
-                      :class="isActiveBlockCompleted ? 'bg-emerald-400' : 'bg-sky-400'"
-                      :style="{ width: getBlockCompletionStats(activeMfa, activeBlockIndex).percent + '%' }"
-                    ></div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-start gap-3 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-                  <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-                    <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
-                    <span class="text-[11px] font-black text-slate-700 min-w-[54px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
-                    <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
-                  </div>
-                  <div class="flex items-center justify-start min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
-                    <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
-                    <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
-                  </div>
-                </div>
-
-                <button
-                  v-if="isActiveBlockCompleted && !isLastBlock"
-                  type="button"
-                  @click.prevent="navigateBlock(1)"
-                  class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-2.5 px-4 rounded-2xl shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>Nächstes Zeitfenster</span> <span class="text-lg leading-none">→</span>
-                </button>
-
-                <div
-                  v-else-if="getActivePhaseTimer(activeMfa, activeBlockIndex)"
-                  :class="getActivePhaseTimer(activeMfa, activeBlockIndex)?.isOvertime ? 'bg-rose-500 text-white animate-pulse border-rose-400' : 'bg-slate-800 text-slate-300 border-slate-700'"
-                  class="flex items-center justify-center gap-2 text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border transition-colors shadow-sm"
-                >
-                  <span class="text-base">⏳</span>
-                  <span class="font-mono tracking-wide">{{ getActivePhaseTimer(activeMfa, activeBlockIndex)?.text }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- AKTIVE AUFGABEN-LISTE -->
-          <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex justify-between items-center text-[11px] font-black text-slate-500 uppercase tracking-widest">
-              <span>Zu erledigende Aufgaben</span>
-              <span>Aktionen</span>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-              <div
-                v-for="(task, tIdx) in getActiveBlock(activeMfa)?.tasks || []"
-                :key="tIdx"
-                :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done' ? 'bg-slate-50/60' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-50/30' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-50/30' : 'bg-white hover:bg-slate-50/80 transition-colors'"
-                class="flex items-stretch group relative"
-              >
-                <div
-                  class="w-1.5 shrink-0 transition-colors"
-                  :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done' ? 'bg-emerald-500' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-500' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-500' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-slate-400' : 'bg-transparent'"
-                ></div>
-
-                <div class="flex-grow p-4 flex items-start sm:items-center gap-3.5 cursor-pointer" @click.prevent="handleDoneClick($event, activeMfa, activeBlockIndex, tIdx)">
-                  <div
-                    v-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done'"
-                    class="w-7 h-7 rounded-full bg-emerald-500 border-2 border-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
-                  >
-                    <span class="text-sm font-black">✓</span>
-                  </div>
-                  <div
-                    v-else-if="getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx)"
-                    class="w-7 h-7 rounded-full bg-sky-600 border-2 border-sky-700 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
-                    title="Durch Kollegin übernommen"
-                  >
-                    <span class="text-sm font-black">↪</span>
-                  </div>
-                  <div
-                    v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed'"
-                    class="w-7 h-7 rounded-full bg-rose-500 border-2 border-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
-                    title="Nicht geschafft"
-                  >
-                    <span class="text-xs font-black">✕</span>
-                  </div>
-                  <div
-                    v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped'"
-                    class="w-7 h-7 rounded-full bg-slate-400 border-2 border-slate-500 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
-                    title="Übersprungen"
-                  >
-                    <span class="text-xs font-black">⏭</span>
-                  </div>
-                  <div
-                    v-else
-                    class="w-7 h-7 rounded-full bg-white border-2 border-slate-300 text-transparent group-hover:border-emerald-500 flex items-center justify-center flex-shrink-0 transition-colors shadow-2xs mt-0.5 sm:mt-0"
-                  >
-                    <span class="text-sm font-black">✓</span>
-                  </div>
-
-                  <div class="flex flex-col gap-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span
-                        v-for="(badge, bIdx) in parseTaskDisplay(task).badges"
-                        :key="bIdx"
-                        class="text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0"
-                        :class="badge.style"
-                      >
-                        {{ badge.label }}
-                      </span>
-
-                      <span
-                        class="text-[15px] font-bold leading-snug transition-colors"
-                        :class="['done', 'skipped', 'failed'].includes(getTaskCheckedState(activeMfa, activeBlockIndex, tIdx)) ? 'text-slate-400 line-through' : 'text-slate-800 group-hover:text-sky-700'"
-                      >
-                        {{ parseTaskDisplay(task).title }}
-                      </span>
-
-                      <span
-                        v-if="getActiveBlock(activeMfa)?.isTakeover"
-                        class="text-[10px] font-bold text-fuchsia-800 bg-fuchsia-100 px-2.5 py-0.5 rounded-md border border-fuchsia-300 flex items-center gap-1 shrink-0 shadow-2xs"
-                      >
-                        🤝 Übernommen von {{ getActiveBlock(activeMfa)?.takeoverFrom }}
-                      </span>
+                      v-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'done'"
+                      class="w-7 h-7 rounded-full bg-emerald-500 border-2 border-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
+                    >
+                      <span class="text-sm font-black">✓</span>
+                    </div>
+                    <div
+                      v-else-if="getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx)"
+                      class="w-7 h-7 rounded-full bg-sky-600 border-2 border-sky-700 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
+                      title="Durch Kollegin übernommen"
+                    >
+                      <span class="text-sm font-black">↪</span>
+                    </div>
+                    <div
+                      v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed'"
+                      class="w-7 h-7 rounded-full bg-rose-500 border-2 border-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
+                      title="Nicht geschafft"
+                    >
+                      <span class="text-xs font-black">✕</span>
+                    </div>
+                    <div
+                      v-else-if="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped'"
+                      class="w-7 h-7 rounded-full bg-slate-400 border-2 border-slate-500 text-white flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5 sm:mt-0"
+                      title="Übersprungen"
+                    >
+                      <span class="text-xs font-black">⏭</span>
+                    </div>
+                    <div
+                      v-else
+                      class="w-7 h-7 rounded-full bg-white border-2 border-slate-300 text-transparent group-hover:border-emerald-500 flex items-center justify-center flex-shrink-0 transition-colors shadow-2xs mt-0.5 sm:mt-0"
+                    >
+                      <span class="text-sm font-black">✓</span>
                     </div>
 
-                    <div class="flex flex-wrap gap-1.5 mt-0.5">
-                      <span
-                        v-if="getTaskTimestamp(activeMfa, activeBlockIndex, tIdx)"
-                        class="text-[10px] font-mono font-black px-2 py-0.5 rounded-md border tracking-wide"
-                        :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-50 text-rose-600 border-rose-200' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-50 text-sky-700 border-sky-200' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
-                      >
-                        {{ getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? '✕' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? '↪' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? '⏭' : '🕒' }} {{ getTaskTimestamp(activeMfa, activeBlockIndex, tIdx) }}
-                      </span>
-                      <span v-if="getTaskDelay(activeMfa, activeBlockIndex, tIdx) > 0" class="text-[10px] font-mono text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                        +{{ getTaskDelay(activeMfa, activeBlockIndex, tIdx) }} Min
-                      </span>
-                      <span
-                        v-if="getTaskNote(activeMfa, activeBlockIndex, tIdx)"
-                        class="text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1"
-                        :class="getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'text-sky-800 bg-sky-50 border-sky-200' : 'text-amber-900 bg-amber-50 border-amber-200'"
-                      >
-                        {{ getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? '' : '💬 ' }}{{ getTaskNote(activeMfa, activeBlockIndex, tIdx) }}
-                      </span>
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span
+                          v-for="(badge, bIdx) in parseTaskDisplay(task).badges"
+                          :key="bIdx"
+                          class="text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0"
+                          :class="badge.style"
+                        >
+                          {{ badge.label }}
+                        </span>
+
+                        <span
+                          class="text-[15px] font-bold leading-snug transition-colors"
+                          :class="['done', 'skipped', 'failed'].includes(getTaskCheckedState(activeMfa, activeBlockIndex, tIdx)) ? 'text-slate-400 line-through' : 'text-slate-800 group-hover:text-sky-700'"
+                        >
+                          {{ parseTaskDisplay(task).title }}
+                        </span>
+
+                        <span
+                          v-if="getActiveBlock(activeMfa)?.isTakeover"
+                          class="text-[10px] font-bold text-fuchsia-800 bg-fuchsia-100 px-2.5 py-0.5 rounded-md border border-fuchsia-300 flex items-center gap-1 shrink-0 shadow-2xs"
+                        >
+                          🤝 Übernommen von {{ getActiveBlock(activeMfa)?.takeoverFrom }}
+                        </span>
+                      </div>
+
+                      <div class="flex flex-wrap gap-1.5 mt-0.5">
+                        <span
+                          v-if="getTaskTimestamp(activeMfa, activeBlockIndex, tIdx)"
+                          class="text-[10px] font-mono font-black px-2 py-0.5 rounded-md border tracking-wide"
+                          :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-50 text-rose-600 border-rose-200' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'bg-sky-50 text-sky-700 border-sky-200' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                        >
+                          {{ getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? '✕' : getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? '↪' : getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? '⏭' : '🕒' }} {{ getTaskTimestamp(activeMfa, activeBlockIndex, tIdx) }}
+                        </span>
+                        <span v-if="getTaskDelay(activeMfa, activeBlockIndex, tIdx) > 0" class="text-[10px] font-mono text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                          +{{ getTaskDelay(activeMfa, activeBlockIndex, tIdx) }} Min
+                        </span>
+                        <span
+                          v-if="getTaskNote(activeMfa, activeBlockIndex, tIdx)"
+                          class="text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1"
+                          :class="getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? 'text-sky-800 bg-sky-50 border-sky-200' : 'text-amber-900 bg-amber-50 border-amber-200'"
+                        >
+                          {{ getTaskTakenOverInfo(activeMfa, activeBlockIndex, tIdx) ? '' : '💬 ' }}{{ getTaskNote(activeMfa, activeBlockIndex, tIdx) }}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div class="px-3.5 py-3 flex items-center justify-end gap-1.5 shrink-0 border-l border-slate-100 bg-slate-50/40">
-                  <button
-                    type="button"
-                    @click.prevent="triggerFailTask(activeMfa, activeBlockIndex, tIdx, task)"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
-                    :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-600 text-white border-rose-700' : 'bg-white border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-400'"
-                    title="Nicht geschafft (Grund angeben)"
-                  >
-                    <span class="text-sm font-black">✕</span>
+                  <div class="px-3.5 py-3 flex items-center justify-end gap-1.5 shrink-0 border-l border-slate-100 bg-slate-50/40">
+                    <button
+                      type="button"
+                      @click.prevent="triggerFailTask(activeMfa, activeBlockIndex, tIdx, task)"
+                      class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
+                      :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'failed' ? 'bg-rose-600 text-white border-rose-700' : 'bg-white border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-400'"
+                      title="Nicht geschafft (Grund angeben)"
+                    >
+                      <span class="text-sm font-black">✕</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click.prevent="toggleTaskChecked(activeMfa, activeBlockIndex, tIdx, 'skipped')"
+                      class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
+                      :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-sky-600 text-white border-sky-700' : 'bg-white border-sky-200 text-sky-600 hover:bg-sky-50 hover:border-sky-400'"
+                      title="Überspringen"
+                    >
+                      <span class="text-sm font-black">⏭</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click.prevent="openNoteEditor(activeMfa, activeBlockIndex, tIdx, task)"
+                      class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
+                      :class="getTaskNote(activeMfa, activeBlockIndex, tIdx) ? 'bg-amber-500 text-white border-amber-600' : 'bg-white border-amber-200 text-amber-600 hover:bg-amber-50 hover:border-amber-400'"
+                      title="Notiz hinzufügen"
+                    >
+                      <span class="text-sm font-black">📝</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="isActiveBlockCompleted" class="mt-4 animate-fade-in-up">
+              <div class="bg-gradient-to-r from-emerald-400 to-teal-500 rounded-3xl p-1 shadow-lg">
+                <div class="bg-white rounded-[22px] p-5 text-center border border-emerald-100">
+                  <div class="text-4xl mb-2">🎉</div>
+                  <h3 class="text-lg font-black text-slate-800 mb-1">{{ currentMotivation }}</h3>
+                  <p class="text-xs font-medium text-slate-500 mb-4">Alle Aufgaben in diesem Zeitraum sind erledigt.</p>
+                  <button v-if="!isLastBlock" @click="navigateBlock(1)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-base font-black py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                    Nächstes Zeitfenster starten <span class="text-xl leading-none">➔</span>
                   </button>
-                  <button
-                    type="button"
-                    @click.prevent="toggleTaskChecked(activeMfa, activeBlockIndex, tIdx, 'skipped')"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
-                    :class="getTaskCheckedState(activeMfa, activeBlockIndex, tIdx) === 'skipped' ? 'bg-sky-600 text-white border-sky-700' : 'bg-white border-sky-200 text-sky-600 hover:bg-sky-50 hover:border-sky-400'"
-                    title="Überspringen"
-                  >
-                    <span class="text-sm font-black">⏭</span>
-                  </button>
-                  <button
-                    type="button"
-                    @click.prevent="openNoteEditor(activeMfa, activeBlockIndex, tIdx, task)"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl border transition-all shadow-2xs cursor-pointer"
-                    :class="getTaskNote(activeMfa, activeBlockIndex, tIdx) ? 'bg-amber-500 text-white border-amber-600' : 'bg-white border-amber-200 text-amber-600 hover:bg-amber-50 hover:border-amber-400'"
-                    title="Notiz hinzufügen"
-                  >
-                    <span class="text-sm font-black">📝</span>
-                  </button>
+                  <div v-else class="text-emerald-600 text-base font-black py-2 flex items-center justify-center gap-2">
+                    <span>🏆</span> Tagesziel erreicht!
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+        </div>
 
-          <div v-if="isActiveBlockCompleted" class="mt-4 animate-fade-in-up">
-            <div class="bg-gradient-to-r from-emerald-400 to-teal-500 rounded-3xl p-1 shadow-lg">
-              <div class="bg-white rounded-[22px] p-5 text-center border border-emerald-100">
-                <div class="text-4xl mb-2">🎉</div>
-                <h3 class="text-lg font-black text-slate-800 mb-1">{{ currentMotivation }}</h3>
-                <p class="text-xs font-medium text-slate-500 mb-4">Alle Aufgaben in diesem Zeitraum sind erledigt.</p>
-                <button v-if="!isLastBlock" @click="navigateBlock(1)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-base font-black py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
-                  Nächstes Zeitfenster starten <span class="text-xl leading-none">➔</span>
-                </button>
-                <div v-else class="text-emerald-600 text-base font-black py-2 flex items-center justify-center gap-2">
-                  <span>🏆</span> Tagesziel erreicht!
-                </div>
-              </div>
-            </div>
-          </div>
+        <!-- RECHTE SPALTE: LIVE-TEAM-MONITOR (AUF GLEICHER HÖHE WIE DER DUNKELBLAUE BEREICH) -->
+        <div class="lg:col-span-5">
+          <TeamRadar />
         </div>
       </div>
 
-      <!-- TAB 2: Tagesübersicht -->
-      <div v-else-if="activeView === 'master'" class="animate-fade-in space-y-5">
+      <!-- TAB 2: Tagesübersicht (VOLLE BREITE, OHNE LIVE-TEAM-MONITOR) -->
+      <div v-else-if="activeView === 'master'" class="animate-fade-in space-y-5 w-full">
         <div v-if="isPracticeClosedToday.closed" class="bg-slate-50 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
           <span class="text-6xl drop-shadow-sm">🏖️</span>
           <h4 class="text-2xl font-black text-slate-800">Praxis heute geschlossen</h4>
@@ -835,8 +844,8 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </div>
       </div>
 
-      <!-- TAB 3: Dienstplan -->
-      <div v-else-if="activeView === 'schedule'" class="animate-fade-in space-y-5">
+      <!-- TAB 3: Dienstplan (VOLLE BREITE, OHNE LIVE-TEAM-MONITOR) -->
+      <div v-else-if="activeView === 'schedule'" class="animate-fade-in space-y-5 w-full">
         <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 animate-fade-in w-full">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
             <div class="flex items-center gap-3">
@@ -1049,8 +1058,8 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </div>
       </div>
 
-      <!-- TAB 4: Urlaubs-Aushänge & Vertretungszettel -->
-      <div v-else-if="activeView === 'mfa_urlaub'" class="animate-fade-in">
+      <!-- TAB 4: Urlaub & Vertretung (VOLLE BREITE, OHNE LIVE-TEAM-MONITOR) -->
+      <div v-else-if="activeView === 'mfa_urlaub'" class="animate-fade-in w-full">
         <MfaUrlaubsQuickAccess />
       </div>
     </div>

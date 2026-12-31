@@ -10,7 +10,6 @@ import { useAblaufState } from './composables/useAblaufState';
 import SetupWizard from './components/SetupWizard.vue';
 import LoginScreen from './components/LoginScreen.vue';
 import HeaderSection from './components/HeaderSection.vue';
-import TeamRadar from './components/TeamRadar.vue';
 import AdminPanel from './components/AdminPanel.vue';
 import TaskChecklist from './components/TaskChecklist.vue';
 import ReportModal from './components/ReportModal.vue';
@@ -249,8 +248,8 @@ onBeforeUnmount(() => {
 
         <HeaderSection class="print:hidden" />
 
-        <!-- HAUPTANSICHT -->
-        <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 pt-4 pb-6 sm:px-6 lg:px-8 print:hidden" :class="isAdminActive ? 'flex flex-col gap-6' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'">
+        <!-- HAUPTANSICHT (VOLLE BREITE FÜR ADMIN & MFA; TEAM-RADAR SITZT IM REITER 'AKTIVES ZEITFENSTER') -->
+        <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 pt-4 pb-6 sm:px-6 lg:px-8 print:hidden flex flex-col gap-6">
           <template v-if="isAdminActive">
             <div class="flex flex-col gap-6"><TaskChecklist /></div>
             <AdminPanel v-if="activeView === 'admin_settings'" />
@@ -269,10 +268,7 @@ onBeforeUnmount(() => {
             </div>
           </template>
           <template v-else>
-            <div class="lg:col-span-7 flex flex-col gap-6"><TaskChecklist /></div>
-            <div class="lg:col-span-5 flex flex-col gap-6">
-              <TeamRadar />
-            </div>
+            <TaskChecklist />
           </template>
         </main>
 
