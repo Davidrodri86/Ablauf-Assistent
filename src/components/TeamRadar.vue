@@ -28,6 +28,13 @@ const {
 
 const isMonitorOpen = ref(true);
 
+// Zustand pro Mitarbeiterin (starten eingeklappt für bessere Übersicht)
+const openMembers = ref({});
+const isMemberOpen = (mfa) => !!openMembers.value[mfa];
+const toggleMember = (mfa) => {
+  openMembers.value[mfa] = !openMembers.value[mfa];
+};
+
 const RESOLVED_STATES = ['done', 'failed', 'skipped'];
 
 // Parst Prio-1-Marker und Übernahme-Hinweise aus dem Aufgabentext
@@ -75,29 +82,28 @@ const visibleTeamMembers = computed(() => {
   <div class="flex flex-col gap-4 w-full animate-fade-in">
 
     <!-- LIVE-TEAM-MONITOR -->
-    <div class="bg-white border border-slate-200 shadow-sm rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-all duration-300">
+    <div class="bg-white border border-slate-200 shadow-sm rounded-3xl p-5 sm:p-6 relative overflow-hidden transition-all duration-300">
 
       <!-- HEADER -->
-      <div @click="isMonitorOpen = !isMonitorOpen" class="flex justify-between items-center mb-6 pb-5 border-b border-slate-100 cursor-pointer select-none group">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-transform duration-300">
+      <div @click="isMonitorOpen = !isMonitorOpen" class="flex justify-between items-center mb-4 pb-4 border-b border-slate-100 cursor-pointer select-none group">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-transform duration-300">
             📍
           </div>
           <div>
-            <h2 class="text-xl font-black text-slate-800 tracking-tight">
+            <h2 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight">
               Live-Team-Monitor
             </h2>
             <p class="text-[11px] font-medium text-slate-500 mt-0.5 uppercase tracking-widest">Wer arbeitet gerade woran?</p>
           </div>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-700 transition-colors text-lg flex items-center justify-center w-8 h-8 rounded-full hover:bg-slate-50">
-          <span v-if="isMonitorOpen" class="transition-transform">▲</span>
-          <span v-else class="transition-transform rotate-180">▲</span>
+        <button type="button" class="text-slate-400 hover:text-slate-700 transition-colors text-base flex items-center justify-center w-8 h-8 rounded-full hover:bg-slate-50">
+          <span :class="{ 'rotate-180': !isMonitorOpen }" class="transition-transform inline-block">▲</span>
         </button>
       </div>
 
       <!-- MONITOR INHALT -->
-      <div v-show="isMonitorOpen" class="flex flex-col gap-5 w-full animate-fade-in">
+      <div v-show="isMonitorOpen" class="flex flex-col gap-3 w-full animate-fade-in">
 
         <!-- Status: Praxis ist komplett geschlossen -->
         <template v-if="isPracticeClosedToday.closed">
@@ -116,7 +122,7 @@ const visibleTeamMembers = computed(() => {
           </div>
         </template>
 
-        <!-- Die gefilterte MFA Liste -->
+        <!-- Die gefilterte, aufklappbare MFA Liste -->
         <template v-else>
           <div v-for="mfa in visibleTeamMembers" :key="mfa" class="flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow relative group">
 
@@ -126,21 +132,26 @@ const visibleTeamMembers = computed(() => {
               :class="getMfaRadarStatus(mfa)?.isFeierabend ? 'bg-slate-200' : getMfaRadarStatus(mfa)?.isDelayed ? 'bg-rose-500' : 'bg-teal-400'"
             ></div>
 
-            <!-- MFA Karte: Kopfbereich -->
-            <div class="p-4 pl-6 flex justify-between items-start gap-3 border-b border-slate-100 bg-slate-50/60">
-              <div class="flex items-start gap-3.5 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 font-black flex items-center justify-center text-sm shadow-inner border border-teal-100 shrink-0 mt-0.5">
+            <!-- MFA Karte: Kopfbereich (aufklappbar) -->
+            <button
+              type="button"
+              @click="toggleMember(mfa)"
+              class="w-full p-3.5 pl-5 flex justify-between items-center gap-3 text-left bg-slate-50/70 hover:bg-slate-100/70 transition-colors cursor-pointer"
+              :class="{ 'border-b border-slate-100': isMemberOpen(mfa) }"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 font-black flex items-center justify-center text-xs shadow-inner border border-teal-100 shrink-0">
                   {{ mfa }}
                 </div>
                 <div class="flex flex-col min-w-0">
-                  <span class="text-[15px] font-black text-slate-800 leading-tight">{{ getEmployeeFullName(mfa) }}</span>
+                  <span class="text-sm font-black text-slate-800 leading-tight truncate">{{ getEmployeeFullName(mfa) }}</span>
 
-                  <!-- Bereinigte Dienstrollen-Chips ohne Duplikate -->
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <!-- Bereinigte Dienstrollen-Chips -->
+                  <div class="flex flex-wrap items-center gap-1 mt-1">
                     <span
                       v-for="(chip, cIdx) in formatRoleChips(getMfaActiveScheduleAndFunction(mfa)?.currentFunction)"
                       :key="cIdx"
-                      class="text-[11px] font-bold px-2 py-0.5 rounded-md border"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded-md border"
                       :class="cIdx === 0 ? 'bg-slate-200/70 text-slate-700 border-slate-300/80' : 'bg-sky-50 text-sky-700 border-sky-200'"
                     >
                       {{ chip }}
@@ -149,16 +160,22 @@ const visibleTeamMembers = computed(() => {
                 </div>
               </div>
 
-              <!-- Raum-Badge -->
-              <div :class="getRoomBadgeStyle(getMfaRadarStatus(mfa)?.room)" class="px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs border flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                <span class="drop-shadow-sm">{{ getRoomEmoji(getMfaRadarStatus(mfa)?.room) }}</span>
-                <span>{{ getMfaRadarStatus(mfa)?.room || 'Pause' }}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <!-- Raum-Badge -->
+                <div :class="getRoomBadgeStyle(getMfaRadarStatus(mfa)?.room)" class="px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-2xs border flex items-center gap-1 whitespace-nowrap">
+                  <span class="drop-shadow-sm">{{ getRoomEmoji(getMfaRadarStatus(mfa)?.room) }}</span>
+                  <span class="hidden sm:inline">{{ getMfaRadarStatus(mfa)?.room || 'Pause' }}</span>
+                </div>
+                <span
+                  class="text-slate-400 text-xs font-black transition-transform duration-200 w-5 text-center"
+                  :class="{ 'rotate-180': isMemberOpen(mfa) }"
+                >▼</span>
               </div>
-            </div>
+            </button>
 
-            <!-- MFA Karte: Aufgaben & Status -->
-            <div class="p-5 pl-6 flex-grow flex flex-col justify-between">
-              <div class="space-y-4">
+            <!-- MFA Karte: Aufgaben & Status (nur wenn aufgeklappt) -->
+            <div v-show="isMemberOpen(mfa)" class="p-4 pl-5 flex-grow flex flex-col justify-between animate-fade-in">
+              <div class="space-y-3.5">
 
                 <!-- Status: Feierabend -->
                 <template v-if="getMfaRadarStatus(mfa)?.isFeierabend">
@@ -172,32 +189,32 @@ const visibleTeamMembers = computed(() => {
                   <!-- Aktuelles Zeitfenster -->
                   <div
                     v-if="getMfaRadarStatus(mfa)?.time"
-                    class="flex flex-wrap gap-2 items-center justify-between px-4 py-2.5 rounded-xl border transition-colors"
+                    class="flex flex-wrap gap-2 items-center justify-between px-3.5 py-2 rounded-xl border transition-colors"
                     :class="getMfaRadarStatus(mfa)?.isDelayed ? 'bg-rose-50 border-rose-200' : 'bg-slate-50/70 border-slate-200'"
                   >
                     <span class="font-bold flex items-center gap-2 text-xs" :class="getMfaRadarStatus(mfa)?.isDelayed ? 'text-rose-700' : 'text-slate-500'">
-                      <span class="text-base">⏱️</span> <span>Aktuelles Zeitfenster:</span>
+                      <span class="text-sm">⏱️</span> <span>Aktuelles Zeitfenster:</span>
                     </span>
 
                     <div class="flex items-center gap-2">
-                      <span v-if="getMfaRadarStatus(mfa)?.isDelayed" class="text-[10px] bg-rose-500 text-white font-black px-2.5 py-1 rounded-lg uppercase tracking-wider animate-pulse shadow-xs">
+                      <span v-if="getMfaRadarStatus(mfa)?.isDelayed" class="text-[10px] bg-rose-500 text-white font-black px-2 py-0.5 rounded-lg uppercase tracking-wider animate-pulse shadow-xs">
                         Überfällig
                       </span>
-                      <span class="font-mono font-black tracking-wide text-sm" :class="getMfaRadarStatus(mfa)?.isDelayed ? 'text-rose-900' : 'text-slate-700'">
+                      <span class="font-mono font-black tracking-wide text-xs sm:text-sm" :class="getMfaRadarStatus(mfa)?.isDelayed ? 'text-rose-900' : 'text-slate-700'">
                         {{ getMfaRadarStatus(mfa)?.time }}
                       </span>
                     </div>
                   </div>
 
                   <!-- Checkliste / Aufgaben -->
-                  <div class="space-y-2.5 pt-1">
+                  <div class="space-y-2 pt-0.5">
                     <div
                       v-for="(task, tIdx) in getMfaRadarStatus(mfa)?.tasks || []"
                       :key="tIdx"
                       class="flex items-center justify-between gap-3 py-1.5 px-2 rounded-xl transition-colors"
                       :class="!isTaskResolved(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) ? 'hover:bg-slate-50' : ''"
                     >
-                      <div class="flex items-start gap-3 min-w-0 flex-grow">
+                      <div class="flex items-start gap-2.5 min-w-0 flex-grow">
                         <!-- Eindeutiges Status Icon -->
                         <span class="text-base mt-[1px] shrink-0">
                           <span v-if="getTaskCheckedState(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx) === 'done'">✅</span>
@@ -258,7 +275,7 @@ const visibleTeamMembers = computed(() => {
                         </div>
                       </div>
 
-                      <!-- 1-Klick-Übernehmen Button (nur für heute, bei offenen Aufgaben von Kolleginnen) -->
+                      <!-- 1-Klick-Übernehmen Button -->
                       <button
                         v-if="!isAdminActive && mfa !== activeMfa && !isTaskResolved(mfa, getMfaRadarStatus(mfa)?.blockIndex, tIdx)"
                         type="button"
@@ -275,7 +292,7 @@ const visibleTeamMembers = computed(() => {
                   </div>
 
                   <!-- Info für den nächsten Block -->
-                  <div v-if="getMfaRadarStatus(mfa)?.nextInfo" class="flex items-center gap-2 mt-4 pt-3.5 border-t border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+                  <div v-if="getMfaRadarStatus(mfa)?.nextInfo" class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
                     <span class="text-sm">🔜</span>
                     <span>{{ getMfaRadarStatus(mfa)?.nextInfo }}</span>
                   </div>
@@ -284,8 +301,8 @@ const visibleTeamMembers = computed(() => {
               </div>
 
               <!-- Fortschrittsbalken -->
-              <div class="mt-5 pt-4 border-t border-slate-100">
-                <div class="flex justify-between items-center text-[10px] text-slate-500 font-bold mb-2">
+              <div class="mt-4 pt-3.5 border-t border-slate-100">
+                <div class="flex justify-between items-center text-[10px] text-slate-500 font-bold mb-1.5">
                   <span class="uppercase tracking-widest">Tagesfortschritt</span>
                   <span>
                     {{ getMfaCompletionStats(mfa)?.done || 0 }} von {{ getMfaCompletionStats(mfa)?.total || 0 }} Aufgaben

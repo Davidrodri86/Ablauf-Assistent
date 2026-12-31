@@ -491,7 +491,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </span>
       </div>
 
-      <!-- TAB 1: Aktives Zeitfenster (2 SPALTEN: LINKS DIENSTLAUF+AUFGABEN, RECHTS LIVE-TEAM-MONITOR AUF GLEICHER HÖHE) -->
+      <!-- TAB 1: Aktives Zeitfenster (2 SPALTEN: LINKS DIENSTLAUF+AUFGABEN, RECHTS LIVE-TEAM-MONITOR) -->
       <div v-if="activeView === 'phase'" class="animate-fade-in grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-7 flex flex-col gap-4">
           <div v-if="isPracticeClosedToday.closed" class="bg-slate-100 border-2 border-dashed border-slate-300 p-10 rounded-3xl text-center space-y-3">
@@ -517,22 +517,27 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
             <p class="text-base font-semibold text-slate-500">Erhol dich gut und bis bald.</p>
           </div>
           <div v-else class="space-y-4">
-            <!-- OPTIMIERTE HERO-CARD MIT FIXIERTER BLÄTTER-POSITION -->
-            <div class="bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 text-white relative overflow-hidden">
+            <!-- KOMPAKTE HERO-CARD IN 3 KLAREN REIHEN -->
+            <div class="bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-md border border-slate-800 text-white relative overflow-hidden">
               <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
-              <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pl-3">
-                <div class="flex flex-col gap-2 min-w-0 flex-1 w-full">
-                  <p class="text-[10px] text-sky-400 font-black uppercase tracking-widest flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span> Aktiver Dienstlauf
-                  </p>
-                  <h2 class="text-2xl sm:text-3xl font-black tracking-tight leading-none text-white">
-                    {{ getEmployeeFullName(activeMfa) }}
-                  </h2>
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
+
+              <div class="pl-3 flex flex-col gap-3">
+                <!-- REIHE 1: Aktiver Dienstlauf, Name & alle Rollen-Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                    <span class="text-[10px] text-sky-400 font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span> Aktiver Dienstlauf
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-none text-white">
+                      {{ getEmployeeFullName(activeMfa) }}
+                    </h2>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <span
                       v-for="(chip, idx) in formatRoleChips(getMfaActiveScheduleAndFunction(activeMfa)?.currentFunction)"
                       :key="idx"
-                      class="text-xs font-bold px-2.5 py-1 rounded-lg border"
+                      class="text-xs font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap"
                       :class="idx === 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-sky-200 border-slate-700'"
                     >
                       {{ chip }}
@@ -540,20 +545,9 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </div>
                 </div>
 
-                <div class="flex flex-col gap-2.5 w-full lg:w-[310px] shrink-0">
-                  <div class="flex items-center justify-between gap-2.5 bg-slate-800/90 p-2 rounded-2xl border border-slate-700">
-                    <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3.5 py-1.5 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600">
-                      {{ getActiveBlock(activeMfa)?.time || '00:00' }}
-                    </span>
-                    <span
-                      :class="getPhaseBadgeClass(activeMfa, activeBlockIndex).replace('bg-gold-100 text-gold-800', 'bg-emerald-500 text-white border-emerald-600').replace('bg-grau-100 text-grau-500', 'bg-slate-700 text-slate-300 border-slate-600')"
-                      class="text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl border shadow-sm"
-                    >
-                      {{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}
-                    </span>
-                  </div>
-
-                  <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80">
+                <!-- REIHE 2: Block-Fortschritt (links) & 1/3 Raum-Umschalter (rechts) -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div class="flex-1 bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80 flex flex-col justify-center">
                     <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
                       <span>Block-Fortschritt</span>
                       <span class="font-mono text-white font-black">
@@ -569,23 +563,38 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-start gap-3 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+                  <div class="flex items-center justify-between sm:justify-start gap-2.5 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+                    <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
                       <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
-                      <span class="text-[11px] font-black text-slate-700 min-w-[54px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
+                      <span class="text-[11px] font-black text-slate-700 min-w-[50px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
                       <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
                     </div>
-                    <div class="flex items-center justify-start min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
+                    <div class="flex items-center justify-start min-w-0 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800 max-w-[160px]" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
                       <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
                       <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
                     </div>
+                  </div>
+                </div>
+
+                <!-- REIHE 3: Aktuelles Zeitfenster + Aktiv-Badge (links) & Überzeit/Timer (rechts) -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div class="flex-1 flex items-center justify-between gap-2.5 bg-slate-800/90 px-2.5 py-2 rounded-2xl border border-slate-700">
+                    <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3 py-1 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600">
+                      {{ getActiveBlock(activeMfa)?.time || '00:00' }}
+                    </span>
+                    <span
+                      :class="getPhaseBadgeClass(activeMfa, activeBlockIndex).replace('bg-gold-100 text-gold-800', 'bg-emerald-500 text-white border-emerald-600').replace('bg-grau-100 text-grau-500', 'bg-slate-700 text-slate-300 border-slate-600')"
+                      class="text-xs sm:text-sm font-black px-3.5 py-1 rounded-xl border shadow-sm"
+                    >
+                      {{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}
+                    </span>
                   </div>
 
                   <button
                     v-if="isActiveBlockCompleted && !isLastBlock"
                     type="button"
                     @click.prevent="navigateBlock(1)"
-                    class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-2.5 px-4 rounded-2xl shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
+                    class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-2.5 px-4 rounded-2xl shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Nächstes Zeitfenster</span> <span class="text-lg leading-none">→</span>
                   </button>
@@ -593,7 +602,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   <div
                     v-else-if="getActivePhaseTimer(activeMfa, activeBlockIndex)"
                     :class="getActivePhaseTimer(activeMfa, activeBlockIndex)?.isOvertime ? 'bg-rose-500 text-white animate-pulse border-rose-400' : 'bg-slate-800 text-slate-300 border-slate-700'"
-                    class="flex items-center justify-center gap-2 text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border transition-colors shadow-sm"
+                    class="flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-black px-4 py-2.5 rounded-2xl border transition-colors shadow-sm"
                   >
                     <span class="text-base">⏳</span>
                     <span class="font-mono tracking-wide">{{ getActivePhaseTimer(activeMfa, activeBlockIndex)?.text }}</span>
@@ -755,7 +764,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           </div>
         </div>
 
-        <!-- RECHTE SPALTE: LIVE-TEAM-MONITOR (AUF GLEICHER HÖHE WIE DER DUNKELBLAUE BEREICH) -->
+        <!-- RECHTE SPALTE: LIVE-TEAM-MONITOR -->
         <div class="lg:col-span-5">
           <TeamRadar />
         </div>
