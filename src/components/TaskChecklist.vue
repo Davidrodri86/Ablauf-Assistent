@@ -593,7 +593,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </div>
                 </div>
 
-                <!-- REIHE 2: Block-Fortschritt (50%) & Raum-Umschalter (50%) – exakt bündig zu Reihe 3 -->
+                <!-- REIHE 2: Block-Fortschritt (50%) & Zeitfenster + Aktiv-Badge (50%) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80 flex flex-col justify-center min-h-[48px]">
                     <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
@@ -611,21 +611,6 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                     </div>
                   </div>
 
-                  <div class="w-full flex items-center justify-between gap-2.5 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm min-h-[48px]">
-                    <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
-                      <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
-                      <span class="text-[11px] font-black text-slate-700 min-w-[46px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
-                      <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
-                    </div>
-                    <div class="flex items-center justify-end min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
-                      <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
-                      <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- REIHE 3: FESTES 50/50 GRID (kein Breiten-Springen mehr bei Aktiv / Wartet / Überfällig) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div class="flex items-center justify-between gap-2.5 bg-slate-800/90 px-2.5 py-2 rounded-2xl border border-slate-700 min-h-[48px]">
                     <span class="text-sm sm:text-base font-black text-white bg-slate-700 px-3 py-1 rounded-xl shadow-inner font-mono tracking-wide border border-slate-600 whitespace-nowrap">
                       {{ getActiveBlock(activeMfa)?.time || '00:00' }}
@@ -636,6 +621,21 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                     >
                       {{ getPhaseBadgeText(activeMfa, activeBlockIndex) }}
                     </span>
+                  </div>
+                </div>
+
+                <!-- REIHE 3: Raum-Umschalter (50%) & Countdown/Timer (50%) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="w-full flex items-center justify-between gap-2.5 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm min-h-[48px]">
+                    <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
+                      <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
+                      <span class="text-[11px] font-black text-slate-700 min-w-[46px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
+                      <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
+                    </div>
+                    <div class="flex items-center justify-end min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
+                      <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
+                      <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
+                    </div>
                   </div>
 
                   <button
