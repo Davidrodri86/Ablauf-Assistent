@@ -6,6 +6,7 @@
 import confetti from 'canvas-confetti';
 import { watch, ref, nextTick } from 'vue';
 import { useAblaufState } from '../composables/useAblaufState';
+import MfaUrlaubsQuickAccess from './MfaUrlaubsQuickAccess.vue';
 
 const {
   state,
@@ -439,7 +440,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           type="button"
           @click.prevent="activeView = 'phase'"
           :class="activeView === 'phase' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
+          class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <span>⏱️</span> <span>Aktives Zeitfenster</span>
         </button>
@@ -447,7 +448,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           type="button"
           @click.prevent="activeView = 'master'"
           :class="activeView === 'master' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
+          class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <span>📋</span> <span>Tagesübersicht</span>
         </button>
@@ -455,9 +456,17 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
           type="button"
           @click.prevent="activeView = 'schedule'"
           :class="activeView === 'schedule' ? 'bg-sky-600 text-white shadow-sm border-sky-600' : 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent'"
-          class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-2 cursor-pointer"
+          class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <span>🗓️</span> <span>Dienstplan</span>
+        </button>
+        <button
+          type="button"
+          @click.prevent="activeView = 'mfa_urlaub'"
+          :class="activeView === 'mfa_urlaub' ? 'bg-amber-500 text-white shadow-sm border-amber-600' : 'bg-transparent text-slate-600 hover:bg-amber-50 hover:text-amber-900 border-transparent'"
+          class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition-all border flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <span>🏖️</span> <span>Aushänge & Zettel</span>
         </button>
       </div>
 
@@ -807,7 +816,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
         </div>
       </div>
 
-      <!-- TAB 3: Dienstplan (JAHRES- / WOCHEN- / TAGES-ROTATION MIT FOKUS AUF AKTUELL) -->
+      <!-- TAB 3: Dienstplan -->
       <div v-else-if="activeView === 'schedule'" class="animate-fade-in space-y-5">
         <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 animate-fade-in w-full">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
@@ -1019,6 +1028,11 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
             </span>
           </div>
         </div>
+      </div>
+
+      <!-- TAB 4: Urlaubs-Aushänge & Vertretungszettel -->
+      <div v-else-if="activeView === 'mfa_urlaub'" class="animate-fade-in">
+        <MfaUrlaubsQuickAccess />
       </div>
     </div>
 
