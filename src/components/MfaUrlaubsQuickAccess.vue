@@ -12,8 +12,10 @@ let socket = null;
 
 const urlaubsData = ref(null);
 const isLoading = ref(true);
-const showAllEntries = ref(false);
-const isOpen = ref(true);
+
+// Beide Hauptbereiche starten sauber aufklappbar
+const openOwn = ref(false);
+const openFremd = ref(false);
 
 const todayIso = () => {
   const d = new Date();
@@ -52,29 +54,23 @@ const fetchData = async () => {
   }
 };
 
-// Gefilterte Listen: standardmäßig aktuell & kommend (Ende >= heute)
+// Nur aktuelle & ausstehende Termine (Ende >= heute)
 const ownUrlaube = computed(() => {
-  const list = (urlaubsData.value?.urlaube || [])
-    .filter(u => u.type === 'eigen')
-    .sort((a, b) => new Date(a.start) - new Date(b.start));
-  if (showAllEntries.value) return list;
   const today = todayIso();
-  return list.filter(u => (u.end || u.start) >= today);
+  return (urlaubsData.value?.urlaube || [])
+    .filter(u => u.type === 'eigen' && (u.end || u.start) >= today)
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
 });
 
 const fremdVertretungen = computed(() => {
-  const list = (urlaubsData.value?.urlaube || [])
-    .filter(u => u.type === 'fremd')
-    .sort((a, b) => new Date(a.start) - new Date(b.start));
-  if (showAllEntries.value) return list;
   const today = todayIso();
-  return list.filter(u => (u.end || u.start) >= today);
+  return (urlaubsData.value?.urlaube || [])
+    .filter(u => u.type === 'fremd' && (u.end || u.start) >= today)
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
 });
 
-const totalVisibleCount = computed(() => ownUrlaube.value.length + fremdVertretungen.value.length);
-
 // ==============================================================================
-// FARBIGER DIREKTDRUCK (IDENTISCH ZUM URLAUBSPLANER)
+// FARBIGER DIREKTDRUCK (OHNE ZWISCHENVORSCHAU)
 // ==============================================================================
 const printHtmlDirect = (innerHtml) => {
   let root = document.getElementById('mfaDirectPrintRoot');
@@ -188,8 +184,8 @@ const printPatientAushang = (u) => {
     <p style="font-size:0.84rem; color:#555; margin:8px 0; text-align:center;"><em>Bitte melden Sie sich vor dem Aufsuchen einer Vertretungspraxis stets telefonisch dort an.</em></p>
     <div style="margin-top:14px; padding:9px 14px; background:#fdf4f3; border:1.5px solid #e6b8b3; border-left:5px solid #c0392b; border-radius:6px; font-size:0.84rem; color:#4a1c17; line-height:1.45;">
       <strong>Wichtige Notfallnummern außerhalb der Sprechzeiten:</strong><br>
-      • In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
-      • Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
+      &bull; In lebensbedrohlichen Notfällen: <strong>112 (Rettungsdienst)</strong><br>
+      &bull; Ärztlicher Bereitschaftsdienst: <strong>116 117</strong>
     </div>
     <div style="margin-top:16px; text-align:center; font-size:0.85rem; color:#575757; border-top:2px solid #ECC793; padding-top:9px;">
       Ab dem darauffolgenden Werktag sind wir wieder zu den gewohnten Sprechzeiten für Sie da.<br>
@@ -253,63 +249,7 @@ const printMfaZettel = (u) => {
       </ul>
     </div>
     <div style="margin-top:16px; text-align:center; font-size:0.85rem; color:#575757; border-top:2px solid #ECC793; padding-top:9px;">
-      Internes Dokument für das Praxisteam • Stand: ${new Date().toLocaleDateString('de-DE')}
-    </div>
-  `);
-};
-
-const printJahresuebersicht = () => {
-  const year = String(new Date().getFullYear());
-  const list = (urlaubsData.value?.urlaube || [])
-    .filter(u => u.type === 'fremd' && u.start.startsWith(year))
-    .sort((a, b) => new Date(a.start) - new Date(b.start));
-
-  if (list.length === 0) {
-    alert(`Für ${year} sind noch keine Vertretungsübernahmen eingetragen.`);
-    return;
-  }
-
-  let rowsHtml = '';
-  list.forEach(u => {
-    const dateStr = formatDate(u.start) === formatDate(u.end) ? formatDate(u.start) : `${formatDate(u.start)} – ${formatDate(u.end)}`;
-    const praxen = (u.vertreter || []).map(v => {
-      const k = getKollege(v.kollegeId);
-      if (!k) return '';
-      const vDateStr = formatDate(v.start) === formatDate(v.end) ? formatDate(v.start) : `${formatDate(v.start)} – ${formatDate(v.end)}`;
-      return `
-        <div style="margin-bottom:6px;">
-          <strong style="color:#222;">${getKollegePraxisName(k)}</strong>${k.arztname ? ` (${k.arztname})` : ''}
-          ${k.hzv ? '<span style="background:#1976d2; color:#fff; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:4px;">HZV</span>' : ''}<br>
-          <span style="font-size:0.85rem; font-weight:600; color:#5c4018;">📅 ${vDateStr}</span> | <span style="font-size:0.85rem; color:#444;">📞 ${k.tel || '–'}</span>
-        </div>
-      `;
-    }).join('') || '<span style="color:#888; font-style:italic;">Keine Praxen zugeordnet</span>';
-
-    rowsHtml += `
-      <tr>
-        <td style="padding:9px 10px; font-weight:bold; color:#575757; border-bottom:1px solid #e6decb; white-space:nowrap; vertical-align:top;">${dateStr}</td>
-        <td style="padding:9px 10px; border-bottom:1px solid #e6decb; vertical-align:top;">${praxen}</td>
-      </tr>
-    `;
-  });
-
-  printHtmlDirect(`
-    ${getPrintHeaderHtml()}
-    <div style="text-align:center; margin-bottom:14px;">
-      <h1 style="color:#575757; margin:0 0 4px 0; font-size:1.55rem; letter-spacing:1px; text-transform:uppercase; font-weight:800;">Jahresübersicht: Wir vertreten</h1>
-      <div style="font-size:1rem; color:#666;">Alle übernommenen Vertretungen im Jahr ${year}</div>
-    </div>
-    <table style="width:100%; border-collapse:collapse; margin-top:12px; border:1.5px solid #cfa164;">
-      <thead>
-        <tr style="background:#fdf6ec; border-bottom:2px solid #cfa164; text-align:left;">
-          <th style="padding:9px 10px; color:#5c4018; width:28%;">Zeitblock</th>
-          <th style="padding:9px 10px; color:#5c4018;">Vertretene Praxen & konkrete Tage</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-    <div style="margin-top:16px; text-align:center; font-size:0.85rem; color:#575757; border-top:2px solid #ECC793; padding-top:9px;">
-      Stand: ${new Date().toLocaleDateString('de-DE')}
+      Internes Dokument für das Praxisteam &bull; Stand: ${new Date().toLocaleDateString('de-DE')}
     </div>
   `);
 };
@@ -330,131 +270,148 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden print:hidden">
-    <!-- KOPFZEILE -->
-    <button
-      type="button"
-      @click="isOpen = !isOpen"
-      class="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-gradient-to-r from-amber-50/80 via-white to-sky-50/50 hover:from-amber-50 transition text-left cursor-pointer border-b border-slate-100"
-    >
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-amber-100/80 border border-amber-200 text-amber-800 flex items-center justify-center text-lg shadow-inner shrink-0">
-          🏖️
-        </div>
-        <div class="min-w-0">
-          <h3 class="text-sm font-black text-slate-800 leading-tight truncate">
-            Urlaubs-Aushänge & Vertretungszettel
-          </h3>
-          <p class="text-[11px] font-semibold text-slate-500 truncate">
-            Direktdruck für Anmeldung & Patienten (1 Klick)
-          </p>
-        </div>
-      </div>
+  <div class="space-y-4 w-full animate-fade-in print:hidden">
 
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-black">
-          {{ totalVisibleCount }}
-        </span>
-        <span class="text-slate-400 text-xs font-bold transition-transform duration-200" :class="{ 'rotate-180': isOpen }">▼</span>
-      </div>
-    </button>
+    <div v-if="isLoading" class="bg-white rounded-3xl border border-slate-200 p-8 text-center text-sm font-bold text-slate-400">
+      Lade aktuelle Termine &amp; Aushänge...
+    </div>
 
-    <!-- INHALT -->
-    <div v-show="isOpen" class="p-4 space-y-4">
-      <div v-if="isLoading" class="text-center py-4 text-xs font-semibold text-slate-400">
-        Lade aktuelle Aushänge...
-      </div>
+    <template v-else>
+      <!-- 1. AUFKLAPPBARER BEREICH: UNSERE PRAXISSCHLIESSUNGEN (AUSHANG / PDF) -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md overflow-hidden transition-all relative">
+        <div class="absolute left-0 top-0 bottom-0 w-2 bg-amber-400"></div>
 
-      <template v-else>
-        <!-- STEUERZEILE -->
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <button
-            type="button"
-            @click="showAllEntries = !showAllEntries"
-            class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
+        <button
+          type="button"
+          @click.prevent="openOwn = !openOwn"
+          class="w-full pl-7 pr-6 py-5 flex items-center justify-between gap-4 text-left bg-white hover:bg-amber-50/40 transition-colors cursor-pointer group"
+        >
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-transform shrink-0">
+              📄
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight leading-snug">
+                Unsere Praxisschließungen
+              </h3>
+              <p class="text-xs sm:text-sm font-semibold text-amber-800 mt-0.5">
+                Patientenaushang &amp; PDF-Direktdruck für anstehende Urlaubszeiten
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-black tracking-wide">
+              {{ ownUrlaube.length }} {{ ownUrlaube.length === 1 ? 'Termin' : 'Termine' }}
+            </span>
+            <span class="text-slate-400 text-sm font-black transition-transform duration-300 w-6 text-center" :class="{ 'rotate-180': openOwn }">▼</span>
+          </div>
+        </button>
+
+        <div v-show="openOwn" class="p-5 pl-7 border-t border-slate-100 bg-slate-50/50 space-y-2.5">
+          <div
+            v-if="ownUrlaube.length === 0"
+            class="text-center py-6 text-sm font-semibold text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200"
           >
-            {{ showAllEntries ? 'Nur aktuelle & kommende' : 'Alle Termine anzeigen' }}
-          </button>
+            Aktuell keine anstehenden Praxisschließungen.
+          </div>
 
-          <button
-            type="button"
-            @click="printJahresuebersicht"
-            class="text-[11px] font-black text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg transition cursor-pointer"
-          >
-            📋 Jahresübersicht drucken
-          </button>
-        </div>
-
-        <!-- 1. PATIENTENAUSHÄNGE (UNSERE PRAXIS GESCHLOSSEN) -->
-        <div v-if="ownUrlaube.length > 0" class="space-y-2">
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 pl-0.5">
-            Unsere Praxisschließungen (Aushang / PDF)
-          </p>
           <div
             v-for="u in ownUrlaube"
             :key="'eigen-' + u.id"
-            class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-amber-300 transition"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-400 shadow-2xs transition"
           >
-            <div class="min-w-0">
-              <div class="text-xs font-black text-slate-800 whitespace-nowrap">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 min-w-0">
+              <span class="text-base font-black text-slate-900 font-mono tracking-tight whitespace-nowrap">
                 {{ formatDate(u.start) === formatDate(u.end) ? formatDate(u.start) : `${formatDate(u.start)} – ${formatDate(u.end)}` }}
-              </div>
-              <div class="text-[11px] font-semibold text-amber-800 truncate">
+              </span>
+              <span class="text-sm font-bold text-amber-800 truncate">
                 {{ u.titel || 'Praxisurlaub' }}
-                <span class="text-slate-400 font-medium">
-                  · {{ (u.vertreter || []).length }} Vertreter
-                </span>
-              </div>
+              </span>
+              <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">
+                · {{ (u.vertreter || []).length }} Vertreter
+              </span>
             </div>
+
             <button
               type="button"
               @click="printPatientAushang(u)"
-              class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-black shadow-2xs transition shrink-0 cursor-pointer"
+              class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-500 hover:text-white border border-amber-300 text-amber-950 text-xs font-black shadow-2xs transition shrink-0 cursor-pointer flex items-center justify-center gap-1.5"
             >
-              📄 Aushang / PDF
+              <span>📄</span> <span>Aushang / PDF</span>
             </button>
           </div>
         </div>
+      </div>
 
-        <!-- 2. MFA-ZETTEL (WIR VERTRETEN) -->
-        <div v-if="fremdVertretungen.length > 0" class="space-y-2">
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 pl-0.5">
-            Wir übernehmen Vertretung (MFA-Zettel)
-          </p>
+      <!-- 2. AUFKLAPPBARER BEREICH: WIR ÜBERNEHMEN VERTRETUNG (MFA-ZETTEL) -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md overflow-hidden transition-all relative">
+        <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
+
+        <button
+          type="button"
+          @click.prevent="openFremd = !openFremd"
+          class="w-full pl-7 pr-6 py-5 flex items-center justify-between gap-4 text-left bg-white hover:bg-sky-50/40 transition-colors cursor-pointer group"
+        >
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-transform shrink-0">
+              📋
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight leading-snug">
+                Wir übernehmen Vertretung
+              </h3>
+              <p class="text-xs sm:text-sm font-semibold text-sky-700 mt-0.5">
+                MFA-Dienstzettel &amp; Praxishinweise für anstehende Vertretungsdienste
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="px-3 py-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-black tracking-wide">
+              {{ fremdVertretungen.length }} {{ fremdVertretungen.length === 1 ? 'Termin' : 'Termine' }}
+            </span>
+            <span class="text-slate-400 text-sm font-black transition-transform duration-300 w-6 text-center" :class="{ 'rotate-180': openFremd }">▼</span>
+          </div>
+        </button>
+
+        <div v-show="openFremd" class="p-5 pl-7 border-t border-slate-100 bg-slate-50/50 space-y-2.5">
+          <div
+            v-if="fremdVertretungen.length === 0"
+            class="text-center py-6 text-sm font-semibold text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200"
+          >
+            Aktuell keine anstehenden Vertretungsübernahmen.
+          </div>
+
           <div
             v-for="u in fremdVertretungen"
             :key="'fremd-' + u.id"
-            class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-sky-50/60 border border-sky-200/80 hover:border-sky-300 transition"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white border border-slate-200 hover:border-sky-400 shadow-2xs transition"
           >
-            <div class="min-w-0">
-              <div class="text-xs font-black text-slate-800 whitespace-nowrap">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 min-w-0">
+              <span class="text-base font-black text-slate-900 font-mono tracking-tight whitespace-nowrap">
                 {{ formatDate(u.start) === formatDate(u.end) ? formatDate(u.start) : `${formatDate(u.start)} – ${formatDate(u.end)}` }}
-              </div>
-              <div class="text-[11px] font-semibold text-sky-800 truncate">
+              </span>
+              <span class="text-sm font-bold text-sky-800 truncate">
                 {{ u.titel || 'Vertretungsübernahme' }}
-                <span class="text-slate-400 font-medium">
-                  · {{ (u.vertreter || []).length }} {{ (u.vertreter || []).length === 1 ? 'Praxis' : 'Praxen' }}
-                </span>
-              </div>
+              </span>
+              <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">
+                · {{ (u.vertreter || []).length }} {{ (u.vertreter || []).length === 1 ? 'Praxis' : 'Praxen' }}
+              </span>
             </div>
+
             <button
               type="button"
               @click="printMfaZettel(u)"
-              class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 text-[11px] font-black shadow-2xs transition shrink-0 cursor-pointer"
+              class="px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-600 hover:text-white border border-sky-300 text-sky-950 text-xs font-black shadow-2xs transition shrink-0 cursor-pointer flex items-center justify-center gap-1.5"
             >
-              📋 MFA-Zettel
+              <span>📋</span> <span>MFA-Zettel</span>
             </button>
           </div>
         </div>
+      </div>
+    </template>
 
-        <div
-          v-if="ownUrlaube.length === 0 && fremdVertretungen.length === 0"
-          class="text-center py-4 text-xs font-semibold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200"
-        >
-          Aktuell keine anstehenden Aushänge oder Vertretungszettel.
-        </div>
-      </template>
-    </div>
   </div>
 </template>
 
