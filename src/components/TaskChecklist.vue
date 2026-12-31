@@ -565,7 +565,7 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
             <p class="text-base font-semibold text-slate-500">Erhol dich gut und bis bald.</p>
           </div>
           <div v-else class="space-y-4">
-            <!-- KOMPAKTE HERO-CARD IN 3 REIHEN MIT FESTEN, EINHEITLICHEN BREITEN -->
+            <!-- KOMPAKTE HERO-CARD IN 3 SYMMETRISCHEN REIHEN -->
             <div class="bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-md border border-slate-800 text-white relative overflow-hidden">
               <div class="absolute left-0 top-0 bottom-0 w-2 bg-sky-500"></div>
 
@@ -593,9 +593,9 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                   </div>
                 </div>
 
-                <!-- REIHE 2: Block-Fortschritt (flex-1) & Raum-Umschalter (feste Breite sm:w-[270px]) -->
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <div class="flex-1 min-w-0 bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80 flex flex-col justify-center">
+                <!-- REIHE 2: Block-Fortschritt (50%) & Raum-Umschalter (50%) – exakt bündig zu Reihe 3 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-700/80 flex flex-col justify-center min-h-[48px]">
                     <div class="flex justify-between items-center text-[11px] font-bold text-slate-300 mb-1.5">
                       <span>Block-Fortschritt</span>
                       <span class="font-mono text-white font-black">
@@ -611,13 +611,13 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
                     </div>
                   </div>
 
-                  <div class="w-full sm:w-[270px] flex items-center justify-start gap-2.5 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+                  <div class="w-full flex items-center justify-between gap-2.5 bg-white text-slate-900 p-1.5 rounded-2xl border border-slate-200 shadow-sm min-h-[48px]">
                     <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
                       <button type="button" @click.prevent="navigateBlock(-1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Vorheriges Zeitfenster">◀</button>
                       <span class="text-[11px] font-black text-slate-700 min-w-[46px] text-center tabular-nums uppercase tracking-widest">{{ activeBlockIndex+1 }} / {{ getMfaActiveScheduleAndFunction(activeMfa)?.schedule?.length || 1 }}</span>
                       <button type="button" @click.prevent="navigateBlock(1)" class="w-8 h-8 hover:bg-white rounded-lg transition text-slate-700 font-black flex items-center justify-center shadow-2xs cursor-pointer" title="Nächstes Zeitfenster">▶</button>
                     </div>
-                    <div class="flex items-center justify-start min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
+                    <div class="flex items-center justify-end min-w-0 flex-1 pr-2 py-1 font-black text-xs sm:text-sm text-slate-800" :title="getActiveBlock(activeMfa)?.room || 'Raum'">
                       <span class="mr-1.5 text-base shrink-0">{{ getRoomEmoji(getActiveBlock(activeMfa)?.room) }}</span>
                       <span class="truncate">{{ getActiveBlock(activeMfa)?.room || 'Raum' }}</span>
                     </div>

@@ -314,3 +314,11 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
+
+<style>
+/* Verhindert das horizontale Springen des Layouts beim Ein-/Ausblenden des Scrollbalkens */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+</style>
