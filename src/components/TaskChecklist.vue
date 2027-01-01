@@ -149,7 +149,7 @@ watch(activeView, (val) => {
 watch(
   isAdminActive,
   (isAdmin) => {
-    if (isAdmin && !['admin_radar', 'admin_settings', 'urlaubsplaner'].includes(activeView.value)) {
+    if (isAdmin && !['admin_radar', 'admin_settings', 'urlaubsplaner', 'qm_triage'].includes(activeView.value)) {
       activeView.value = 'admin_radar';
     }
   },
@@ -262,14 +262,30 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
 
     <!-- 1. ADMIN BEREICH -->
     <div v-if="isAdminActive" class="w-full animate-fade-in">
-      <!-- EINHEITLICHE KOPFLEISTE MIT 3 REITER-UMSCHALTERN -->
+      <!-- EINHEITLICHE KOPFLEISTE MIT 4 REITER-UMSCHALTERN -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
           <h2 class="text-3xl font-black text-slate-800 tracking-tight leading-none">
-            {{ activeView === 'admin_radar' ? 'Live-Team-Monitor' : activeView === 'urlaubsplaner' ? 'Urlaubs- & Vertretungsplaner' : 'Praxis-Verwaltung' }}
+            {{
+              activeView === 'admin_radar'
+                ? 'Live-Team-Monitor'
+                : activeView === 'urlaubsplaner'
+                  ? 'Urlaubs- & Vertretungsplaner'
+                  : activeView === 'qm_triage'
+                    ? 'QM-Bereich & Telefon-Triage'
+                    : 'Praxis-Verwaltung'
+            }}
           </h2>
           <p class="text-sm font-medium text-slate-500 mt-1.5">
-            {{ activeView === 'admin_radar' ? 'Echtzeit-Übersicht & spontane Aufgabensteuerung' : activeView === 'urlaubsplaner' ? 'Praxisschließungen, Vertretungsring, Aushänge & MFA-Zettel (PDF)' : 'Zentrale Steuerung aller Abläufe, Dienstpläne und Einstellungen.' }}
+            {{
+              activeView === 'admin_radar'
+                ? 'Echtzeit-Übersicht & spontane Aufgabensteuerung'
+                : activeView === 'urlaubsplaner'
+                  ? 'Praxisschließungen, Vertretungsring, Aushänge & MFA-Zettel (PDF)'
+                  : activeView === 'qm_triage'
+                    ? 'Wichtige QM-Dokumente zum Drucken & strukturierte Telefon-Checklisten'
+                    : 'Zentrale Steuerung aller Abläufe, Dienstpläne und Einstellungen.'
+            }}
           </p>
         </div>
 
@@ -297,6 +313,14 @@ const handleDoneClick = (event, mfa, bIdx, tIdx) => {
             class="py-2.5 px-5 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <span>🏖️</span> <span>Urlaubsplaner</span>
+          </button>
+          <button
+            type="button"
+            @click.prevent="activeView = 'qm_triage'"
+            :class="activeView === 'qm_triage' ? 'bg-rose-600 text-white shadow-sm' : 'bg-transparent text-slate-600 hover:bg-rose-50 hover:text-rose-900'"
+            class="py-2.5 px-5 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            <span>🗂️</span> <span>QM &amp; Triage</span>
           </button>
         </div>
       </div>

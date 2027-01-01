@@ -13,6 +13,7 @@ import HeaderSection from './components/HeaderSection.vue';
 import AdminPanel from './components/AdminPanel.vue';
 import TaskChecklist from './components/TaskChecklist.vue';
 import ReportModal from './components/ReportModal.vue';
+import QmTriagePanel from './components/QmTriagePanel.vue';
 
 const {
   state,
@@ -245,7 +246,7 @@ onBeforeUnmount(() => {
     <SetupWizard v-if="state.isSetupComplete === false" />
 
     <div v-else>
-      <!-- UPDATE-HINWEISBANNER (MIT 1-KLICK-START FÜR ADMIN AM SERVER-PC) -->
+      <!-- UPDATE-HINWEISBANNER -->
       <div v-if="updateAvailable && !updateBannerDismissed" class="bg-gradient-to-r from-sky-600 via-teal-600 to-emerald-600 text-white px-4 py-2.5 shadow-md flex items-center justify-between gap-4 flex-wrap print:hidden relative z-40">
         <div class="flex items-center gap-3 flex-wrap">
           <span class="text-xl">🚀</span>
@@ -279,7 +280,7 @@ onBeforeUnmount(() => {
 
         <HeaderSection class="print:hidden" />
 
-        <!-- HAUPTANSICHT (VOLLE BREITE FÜR ADMIN & MFA; TEAM-RADAR SITZT IM REITER 'AKTIVES ZEITFENSTER') -->
+        <!-- HAUPTANSICHT -->
         <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 pt-4 pb-6 sm:px-6 lg:px-8 print:hidden flex flex-col gap-6">
           <template v-if="isAdminActive">
             <div class="flex flex-col gap-6"><TaskChecklist /></div>
@@ -297,6 +298,7 @@ onBeforeUnmount(() => {
                 @load="adjustUrlaubsIframeHeight"
               ></iframe>
             </div>
+            <QmTriagePanel v-else-if="activeView === 'qm_triage'" />
           </template>
           <template v-else>
             <TaskChecklist />
@@ -347,7 +349,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* Verhindert das horizontale Springen des Layouts beim Ein-/Ausblenden des Scrollbalkens */
 html {
   overflow-y: scroll;
   scrollbar-gutter: stable;
